@@ -11,11 +11,18 @@ import { setupPanel, placeButton, render, reset, close } from './ui.js';
 function on(name, fn) {
     if (!name) return;
     eventSource.on(name, (...args) => {
-        try { fn(...args); } catch (e) { console.error(`[OOTD & Bag] ${name}:`, e); }
+        try {
+            fn(...args);
+        } catch (e) {
+            console.error(`[OOTD & Bag] ${name}:`, e);
+        }
     });
 }
 
-const refresh = () => { inject(); render(); };
+const refresh = () => {
+    inject();
+    render();
+};
 
 function handleReply(id) {
     if (!settings().enabled) return;
@@ -28,7 +35,10 @@ function handleReply(id) {
         const gifts = settings().gifts ? readGifts(raw) : [];
         const chatId = c.getCurrentChatId?.();
         // Ask after the message is on screen, and only if the same chat is still open.
-        if (gifts.length) setTimeout(() => { if (context()?.getCurrentChatId?.() === chatId && offerGifts(gifts)) render(); }, 300);
+        if (gifts.length)
+            setTimeout(() => {
+                if (context()?.getCurrentChatId?.() === chatId && offerGifts(gifts)) render();
+            }, 300);
         msg.mes = stripTag(raw);
         if (msg.swipes?.[msg.swipe_id] === raw) msg.swipes[msg.swipe_id] = msg.mes;
         c.saveChat?.();
@@ -54,11 +64,16 @@ jQuery(() => {
         inject(type);
     });
     on(event_types.MESSAGE_SENT, () => inject());
-    on(event_types.CHAT_CHANGED, () => { reset(); inject(); });
+    on(event_types.CHAT_CHANGED, () => {
+        reset();
+        inject();
+    });
     on(event_types.MESSAGE_SWIPED, (id) => {
         const chat = context()?.chat || [];
         if (id === chat.length - 1 && syncWithMessage(chat[id])) refresh();
     });
     on(event_types.CHARACTER_MESSAGE_RENDERED, handleReply);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') close();
+    });
 });

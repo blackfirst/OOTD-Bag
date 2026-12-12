@@ -1,21 +1,78 @@
 // LOAD ORDER 5/5: interface
 // OOTD & Bag - the window (outfits, bag, history) and the button beside the chat box
 
-import { ID, data, save, wear, uid, charName, charKey, cleanName, text, today, addHistory, settings, replaceData, normalize, presets, applyPreset, condition, wearNothing } from './store.js';
+import {
+    ID,
+    data,
+    save,
+    wear,
+    uid,
+    charName,
+    charKey,
+    cleanName,
+    text,
+    today,
+    addHistory,
+    settings,
+    replaceData,
+    normalize,
+    presets,
+    applyPreset,
+    condition,
+    wearNothing,
+} from './store.js';
 import { inject } from './prompt.js';
 import { scanChat } from './gifts.js';
 
 /* ===== 1. CONSTANTS AND STATE ===== */
-const CATEGORIES = ['Home', 'Date', 'Work', 'Party', 'Sleepwear', 'Other'];
+const CATEGORIES = [
+    'Everyday',
+    'Casual',
+    'Home',
+    'Sleepwear',
+    'Lounge',
+    'Work',
+    'School',
+    'Uniform',
+    'Formal',
+    'Party',
+    'Date',
+    'Wedding',
+    'Street',
+    'Sporty',
+    'Gym',
+    'Swimwear',
+    'Beach',
+    'Travel',
+    'Outdoor',
+    'Summer',
+    'Winter',
+    'Rainy',
+    'Festival',
+    'Traditional',
+    'Vintage',
+    'Stage',
+    'Cosplay',
+    'Fantasy',
+    'Other',
+];
 const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set() };
 
 /* ===== 2. HELPERS ===== */
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = (v) =>
+    String(v ?? '').replace(
+        /[&<>"']/g,
+        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    );
 const toast = (m, type = 'success') => window.toastr?.[type](m, '', { escapeHtml: true });
 const root = () => document.getElementById('odb-window');
 const isOpen = () => !!root() && !root().hidden;
 
-function commit() { save(); inject(); render(); }
+function commit() {
+    save();
+    inject();
+    render();
+}
 
 const button = (act, label, icon, id = '', cls = '') =>
     `<button type="button" class="odb-btn ${cls}" data-act="${act}" data-id="${esc(id)}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
@@ -23,7 +80,7 @@ const button = (act, label, icon, id = '', cls = '') =>
 const iconButton = (act, label, icon, id = '', cls = '') =>
     `<button type="button" class="odb-btn odb-icon ${cls}" data-act="${act}" data-id="${esc(id)}" title="${label}" aria-label="${label}"><i class="fa-solid ${icon}"></i></button>`;
 const tile = (icon) => `<span class="odb-thumb"><i class="fa-solid ${icon}"></i></span>`;
-const pill = (label, cls = '') => label ? `<span class="odb-pill ${cls}">${esc(label)}</span>` : '';
+const pill = (label, cls = '') => (label ? `<span class="odb-pill ${cls}">${esc(label)}</span>` : '');
 const empty = (icon, label) => `<div class="odb-empty"><i class="fa-solid ${icon}"></i><p>${label}</p></div>`;
 
 // Put text into the chat box, exactly as written. The person edits and sends it.
@@ -35,10 +92,11 @@ function toChat(message) {
 }
 
 /* ===== 3. TEMPLATES ===== */
-const wornName = (d) => d.outfits.find(o => o.id === d.worn)?.name || '';
+const wornName = (d) => d.outfits.find((o) => o.id === d.worn)?.name || '';
 
 // Cards start folded, sections start open; tapping the arrow flips either one.
-const foldButton = (key, open) => iconButton('fold', open ? 'Collapse' : 'Expand', open ? 'fa-chevron-up' : 'fa-chevron-down', key);
+const foldButton = (key, open) =>
+    iconButton('fold', open ? 'Collapse' : 'Expand', open ? 'fa-chevron-up' : 'fa-chevron-down', key);
 const section = (key, label, inner) => {
     const open = !view.flipped.has(key);
     return `<section class="odb-sec"><button type="button" class="odb-fold" data-act="fold" data-id="${key}" aria-expanded="${open}">
@@ -56,14 +114,18 @@ function outfitCard(o, worn) {
             </div>
             ${foldButton(o.id, open)}
         </div>
-        ${open ? `${o.desc ? `<p class="odb-desc">${esc(o.desc)}</p>` : ''}
+        ${
+            open
+                ? `${o.desc ? `<p class="odb-desc">${esc(o.desc)}</p>` : ''}
         <div class="odb-foot">
             ${button('wear', worn ? 'Take off' : 'Wear', worn ? 'fa-xmark' : 'fa-check', o.id, worn ? 'is-grow' : 'is-main is-grow')}
             ${iconButton('pin', o.pinned ? 'Unpin' : 'Pin', 'fa-thumbtack', o.id, o.pinned ? 'is-pinned' : '')}
             ${iconButton('edit', 'Edit', 'fa-pen', o.id)}
             ${iconButton('copy', 'Copy', 'fa-copy', o.id)}
             ${iconButton('delete', 'Delete', 'fa-trash', o.id, 'is-danger')}
-        </div>` : ''}
+        </div>`
+                : ''
+        }
     </article>`;
 }
 
@@ -80,14 +142,18 @@ function itemCard(i) {
             <label class="odb-switch"><input type="checkbox" data-act="carry" data-id="${i.id}" ${i.carried ? 'checked' : ''}><span>Carry</span></label>
             ${foldButton(i.id, open)}
         </div>
-        ${open ? `${i.desc ? `<p class="odb-desc">${esc(i.desc)}</p>` : ''}
+        ${
+            open
+                ? `${i.desc ? `<p class="odb-desc">${esc(i.desc)}</p>` : ''}
         <div class="odb-foot">
             ${button('use', 'Use', 'fa-hand', i.id, 'is-main is-grow')}
             ${i.maxDur && i.dur < i.maxDur ? iconButton('repair', 'Repair', 'fa-screwdriver-wrench', i.id) : ''}
             ${button('give', 'Give', 'fa-gift', i.id)}
             ${iconButton('edit', 'Edit', 'fa-pen', i.id)}
             ${iconButton('delete', 'Delete', 'fa-trash', i.id, 'is-danger')}
-        </div>` : ''}
+        </div>`
+                : ''
+        }
     </article>`;
 }
 
@@ -98,7 +164,7 @@ function matches(x) {
 
 function visibleOutfits(d) {
     return d.outfits
-        .filter(o => (!view.category || o.category === view.category) && matches(o))
+        .filter((o) => (!view.category || o.category === view.category) && matches(o))
         .sort((a, b) => b.pinned - a.pinned);
 }
 
@@ -120,13 +186,26 @@ function accessoryCard(i) {
 }
 
 function closetHtml(d) {
-    const outfits = visibleOutfits(d).map(o => outfitCard(o, o.id === d.worn)).join('');
-    const acc = d.items.filter(i => i.accessory && matches(i)).map(accessoryCard).join('');
-    const und = d.items.filter(i => i.underwear && matches(i)).map(accessoryCard).join('');
-    const none = view.query || view.category ? empty('fa-magnifying-glass', 'No matches') : empty('fa-shirt', 'Your closet is empty. Tap Add look.');
-    return section('outfitList', 'Outfits', outfits || none)
-        + section('undList', 'Underwear', button('addUnd', 'Add underwear', 'fa-plus') + und)
-        + section('accList', 'Accessories', button('addAcc', 'Add accessory', 'fa-plus') + acc);
+    const outfits = visibleOutfits(d)
+        .map((o) => outfitCard(o, o.id === d.worn))
+        .join('');
+    const acc = d.items
+        .filter((i) => i.accessory && matches(i))
+        .map(accessoryCard)
+        .join('');
+    const und = d.items
+        .filter((i) => i.underwear && matches(i))
+        .map(accessoryCard)
+        .join('');
+    const none =
+        view.query || view.category
+            ? empty('fa-magnifying-glass', 'No matches')
+            : empty('fa-shirt', 'Your closet is empty. Tap Add look.');
+    return (
+        section('outfitList', 'Outfits', outfits || none) +
+        section('undList', 'Underwear', button('addUnd', 'Add underwear', 'fa-plus') + und) +
+        section('accList', 'Accessories', button('addAcc', 'Add accessory', 'fa-plus') + acc)
+    );
 }
 
 function listHtml(d) {
@@ -139,20 +218,24 @@ function listHtml(d) {
             ${iconButton('editLog', 'Edit entry', 'fa-pen', h.id)}
             ${iconButton('deleteLog', 'Delete entry', 'fa-trash', h.id, 'is-danger')}</article>`;
         const group = (type, label) => {
-            const rows = d.history.filter(h => h.type === type);
+            const rows = d.history.filter((h) => h.type === type);
             return rows.length ? section(type, `${label} (${rows.length})`, rows.map(entry).join('')) : '';
         };
-        return group('receive', 'Received') + group('give', 'Gave') || empty('fa-clock-rotate-left', 'Your style diary is empty. Tap Add entry.');
+        return (
+            group('receive', 'Received') + group('give', 'Gave') ||
+            empty('fa-clock-rotate-left', 'Your style diary is empty. Tap Add entry.')
+        );
     }
     if (view.tab === 'outfits') return closetHtml(d);
-    const list = d.items.filter(i => !i.accessory && !i.underwear && matches(i)).map(itemCard);
+    const list = d.items.filter((i) => !i.accessory && !i.underwear && matches(i)).map(itemCard);
     if (list.length) return list.join('');
     if (view.query || view.category) return empty('fa-magnifying-glass', 'No matches');
     return empty('fa-bag-shopping', 'Your bag is empty.');
 }
 
 function field(name, label, value, type = 'text') {
-    if (type === 'area') return `<label>${label}<textarea class="text_pole" name="${name}" rows="3">${esc(value)}</textarea></label>`;
+    if (type === 'area')
+        return `<label>${label}<textarea class="text_pole" name="${name}" rows="3">${esc(value)}</textarea></label>`;
     return `<label>${label}<input class="text_pole" autocomplete="off" type="${type}" name="${name}" value="${esc(value)}"${type === 'number' ? ' min="0" max="9999"' : ''}></label>`;
 }
 
@@ -161,37 +244,68 @@ function selectField(name, label, value, options) {
 }
 
 function diaryFormHtml(v) {
-    return field('odbTitle', 'Item name', v.item)
-        + selectField('type', 'Type', v.type, [['receive', 'Received'], ['give', 'Gave']])
-        + field('who', 'Person (given by, or given to)', v.who)
-        + field('note', 'Note', v.note)
-        + field('look', 'Look (also saved as the item description when added to Bag, Closet or Accessories)', v.look, 'area')
-        + field('date', 'Date', v.date)
-        + (v.id ? '' : selectField('target', 'Also add to (received entries only)', v.target || 'item', [
-            ['item', 'Bag'], ['outfit', 'Closet (outfit)'], ['underwear', 'Closet (underwear)'], ['accessory', 'Accessories'], ['none', 'Diary only'],
-        ]));
+    return (
+        field('odbTitle', 'Item name', v.item) +
+        selectField('type', 'Type', v.type, [
+            ['receive', 'Received'],
+            ['give', 'Gave'],
+        ]) +
+        field('who', 'Person (given by, or given to)', v.who) +
+        field('note', 'Note', v.note) +
+        field(
+            'look',
+            'Look (also saved as the item description when added to Bag, Closet or Accessories)',
+            v.look,
+            'area',
+        ) +
+        field('date', 'Date', v.date) +
+        (v.id
+            ? ''
+            : selectField('target', 'Also add to (received entries only)', v.target || 'item', [
+                  ['item', 'Bag'],
+                  ['outfit', 'Closet (outfit)'],
+                  ['underwear', 'Closet (underwear)'],
+                  ['accessory', 'Accessories'],
+                  ['none', 'Diary only'],
+              ]))
+    );
 }
 
 function formHtml() {
     const { kind, value: v } = view.edit;
-    const check = (name, label) => `<label class="odb-check"><input type="checkbox" name="${name}" ${v[name] ? 'checked' : ''}> ${label}</label>`;
+    const check = (name, label) =>
+        `<label class="odb-check"><input type="checkbox" name="${name}" ${v[name] ? 'checked' : ''}> ${label}</label>`;
     let body;
     if (kind === 'diary') {
         body = diaryFormHtml(v);
     } else if (kind === 'outfit') {
-        body = field('odbTitle', 'Outfit name', v.name)
-            + field('desc', 'Full outfit description', v.desc, 'area')
-            + `<label>Category<input class="text_pole" autocomplete="off" name="category" list="odb-cats" value="${esc(v.category)}"></label>
-               <datalist id="odb-cats">${CATEGORIES.map(c => `<option value="${c}">`).join('')}</datalist>
-               ${field('from', 'Given by (leave empty if not a gift)', v.from)}${field('occasion', 'Occasion', v.occasion)}`;
+        body =
+            field('odbTitle', 'Outfit name', v.name) +
+            field('desc', 'Full outfit description', v.desc, 'area') +
+            field('category', 'Category (tap one below or type your own)', v.category) +
+            scrollRow(
+                'categories',
+                CATEGORIES.map(
+                    (c) =>
+                        `<button type="button" class="odb-chip${v.category === c ? ' is-on' : ''}" data-pick="${c}">${c}</button>`,
+                ).join(''),
+                'odb-chips',
+            ) +
+            field('from', 'Given by (leave empty if not a gift)', v.from) +
+            field('occasion', 'Occasion', v.occasion);
     } else {
-        body = field('odbTitle', 'Item name', v.name)
-            + field('desc', 'Description', v.desc, 'area')
-            + field('qty', 'Quantity', v.qty ?? 1, 'number')
-            + field('useText', 'Notification when used, e.g. Umbrella opened', v.useText)
-            + field('from', 'Given by (leave empty if not a gift)', v.from) + field('occasion', 'Occasion', v.occasion)
-            + check('accessory', 'Accessory (kept in Closet)') + check('underwear', 'Underwear (kept in Closet)') + check('carried', 'Wear or carry now') + check('consumable', 'Quantity goes down on use')
-            + field('maxDur', 'Durability in uses (0 = never wears out)', v.maxDur ?? 0, 'number');
+        body =
+            field('odbTitle', 'Item name', v.name) +
+            field('desc', 'Description', v.desc, 'area') +
+            field('qty', 'Quantity', v.qty ?? 1, 'number') +
+            field('useText', 'Notification when used, e.g. Umbrella opened', v.useText) +
+            field('from', 'Given by (leave empty if not a gift)', v.from) +
+            field('occasion', 'Occasion', v.occasion) +
+            check('accessory', 'Accessory (kept in Closet)') +
+            check('underwear', 'Underwear (kept in Closet)') +
+            check('carried', 'Wear or carry now') +
+            check('consumable', 'Quantity goes down on use') +
+            field('maxDur', 'Durability in uses (0 = never wears out)', v.maxDur ?? 0, 'number');
     }
     const labels = { outfit: 'outfit', gift: 'gift', diary: 'diary entry', item: 'item' };
     const title = `${v.id ? 'Edit' : 'New'} ${labels[kind] || 'item'}`;
@@ -201,23 +315,51 @@ function formHtml() {
 }
 
 /* ===== 4. SCREENS ===== */
-// One tap on a tile wears it and closes the window.
-function renderQuick(d, body) {
-    const tileButton = (attr, id, label, icon, on) => `<button type="button" class="odb-quick${on ? ' is-on' : ''}" ${attr}="${id}" aria-pressed="${!!on}">
+// A tile on the Quick Fit screen. `attr` decides what a tap does.
+function quickTile(attr, label, icon, on) {
+    return `<button type="button" class="odb-quick${on ? ' is-on' : ''}" ${attr} aria-pressed="${!!on}">
         ${tile(icon)}<span>${esc(label)}</span></button>`;
-    const looks = presets().map(p => `<span class="odb-preset">
+}
+
+// One line that scrolls left and right. `key` keeps its position between redraws.
+const navButton = (dir, label, icon) =>
+    `<button type="button" class="odb-nav" data-nav="${dir}" aria-label="${label}"><i class="fa-solid ${icon}"></i></button>`;
+const scrollRow = (key, inner, cls = 'odb-strip') =>
+    `<div class="odb-scroll">${navButton(-1, 'Scroll left', 'fa-chevron-left')}<div class="${cls}" data-row="${key}">${inner}</div>${navButton(1, 'Scroll right', 'fa-chevron-right')}</div>`;
+
+// Tapping an outfit wears it and closes the window; underwear and accessories toggle in place.
+function renderQuick(d, body) {
+    const looks = presets()
+        .map(
+            (p) => `<span class="odb-preset">
         <button type="button" class="odb-chip" data-act="usePreset" data-id="${p.id}">${esc(p.name)}</button>
-        <button type="button" class="odb-chip" data-act="dropPreset" data-id="${p.id}" aria-label="Remove look"><i class="fa-solid fa-xmark"></i></button></span>`).join('');
-    const top = `<div class="odb-foot">${button('savePreset', 'Save this look', 'fa-bookmark', '', 'is-main is-grow')}</div>
-        ${looks ? section('looks', 'My Looks', `<div class="odb-presets">${looks}</div>`) : ''}`;
-    const outfits = [...d.outfits].sort((a, b) => b.pinned - a.pinned).map(o => tileButton('data-quick', o.id, o.name, 'fa-shirt', d.worn === o.id)).join('');
-    const off = tileButton('data-quick', '', 'Outfit off', 'fa-ban', !d.worn && !d.bare);
-    const nothing = tileButton('data-nothing', '1', 'Nude', 'fa-circle-minus', d.bare);
-    const under = d.items.filter(i => i.underwear).map(i => tileButton('data-underwear', i.id, i.name, 'fa-layer-group', i.carried)).join('');
-    body.innerHTML = top
-        + (d.outfits.length ? '' : empty('fa-shirt', 'No looks yet. Add one in your Closet.'))
-        + section('fits', 'Outfits', `<div class="odb-grid">${outfits}${off}${nothing}</div>`)
-        + (under ? section('underQuick', 'Underwear (tap to put on or take off)', `<div class="odb-grid">${under}</div>`) : '');
+        <button type="button" class="odb-chip" data-act="dropPreset" data-id="${p.id}" aria-label="Remove look"><i class="fa-solid fa-xmark"></i></button></span>`,
+        )
+        .join('');
+
+    const outfits = [...d.outfits]
+        .sort((a, b) => b.pinned - a.pinned)
+        .map((o) => quickTile(`data-quick="${o.id}"`, o.name, 'fa-shirt', d.worn === o.id))
+        .join('');
+    const off = quickTile('data-quick=""', 'Outfit off', 'fa-ban', !d.worn && !d.bare);
+    const nude = quickTile('data-nothing="1"', 'Nude', 'fa-circle-minus', d.bare);
+    const under = d.items
+        .filter((i) => i.underwear)
+        .map((i) => quickTile(`data-underwear="${i.id}"`, i.name, 'fa-layer-group', i.carried))
+        .join('');
+    const accessories = d.items
+        .filter((i) => i.accessory)
+        .map((i) => quickTile(`data-act="carry" data-id="${i.id}"`, i.name, 'fa-gem', i.carried))
+        .join('');
+    const addAccessory = quickTile('data-act="addAcc"', 'Add new', 'fa-plus', false);
+
+    body.innerHTML =
+        `<div class="odb-foot">${button('savePreset', 'Save this look', 'fa-bookmark', '', 'is-main is-grow')}</div>` +
+        (looks ? section('looks', 'My Looks', scrollRow('looks', looks, 'odb-presets')) : '') +
+        (d.outfits.length ? '' : empty('fa-shirt', 'No looks yet. Add one in your Closet.')) +
+        section('fits', 'Outfits', scrollRow('fits', outfits + off + nude)) +
+        (under ? section('underQuick', 'Underwear', scrollRow('under', under)) : '') +
+        section('accQuick', 'Accessories', scrollRow('accessories', accessories + addAccessory));
 }
 
 export function render() {
@@ -225,28 +367,51 @@ export function render() {
     const el = root();
     const d = data();
     const body = el.querySelector('.odb-body');
-    const tab = (key, label, icon) => `<button type="button" class="odb-tab${view.tab === key ? ' is-on' : ''}" data-tab="${key}" aria-pressed="${view.tab === key}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
-    el.querySelector('.odb-tabs').innerHTML = tab('quick', 'Quick Fit', 'fa-bolt') + tab('outfits', 'Closet', 'fa-shirt') + tab('items', 'Bag', 'fa-bag-shopping') + tab('history', 'Diary', 'fa-clock-rotate-left');
-    const worn = d.outfits.find(o => o.id === d.worn);
-    const carried = d.items.filter(i => !i.accessory && !i.underwear && i.carried && i.qty > 0).length;
-    el.querySelector('.odb-now').textContent = `${worn ? 'Wearing ' + worn.name : d.bare ? 'Nude' : 'No look on'} · ${carried} in bag`;
+    const scrolled = new Map([...body.querySelectorAll('[data-row]')].map((row) => [row.dataset.row, row.scrollLeft]));
+    const restore = () =>
+        body.querySelectorAll('[data-row]').forEach((row) => {
+            row.scrollLeft = scrolled.get(row.dataset.row) || 0;
+            // no arrows when everything already fits
+            row.parentElement.classList.toggle('is-still', row.scrollWidth <= row.clientWidth + 1);
+        });
+    const tab = (key, label, icon) =>
+        `<button type="button" class="odb-tab${view.tab === key ? ' is-on' : ''}" data-tab="${key}" aria-pressed="${view.tab === key}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
+    el.querySelector('.odb-tabs').innerHTML =
+        tab('quick', 'Quick Fit', 'fa-bolt') +
+        tab('outfits', 'Closet', 'fa-shirt') +
+        tab('items', 'Bag', 'fa-bag-shopping') +
+        tab('history', 'Diary', 'fa-clock-rotate-left');
+    const worn = d.outfits.find((o) => o.id === d.worn);
+    const carried = d.items.filter((i) => !i.accessory && !i.underwear && i.carried && i.qty > 0).length;
+    el.querySelector('.odb-now').textContent =
+        `${worn ? 'Wearing ' + worn.name : d.bare ? 'Nude' : 'No look on'} · ${carried} in bag`;
 
-    if (view.edit) { body.innerHTML = formHtml(); return; }
-    if (view.tab === 'quick') { renderQuick(d, body); return; }
+    if (view.edit) {
+        body.innerHTML = formHtml();
+        return restore();
+    }
+    if (view.tab === 'quick') {
+        renderQuick(d, body);
+        return restore();
+    }
 
     let tools = '';
     if (view.tab === 'outfits') {
-        const cats = [...new Set(d.outfits.map(o => o.category).filter(Boolean))];
+        const cats = [...new Set(d.outfits.map((o) => o.category).filter(Boolean))];
         if (view.category && !cats.includes(view.category)) view.category = '';
         tools = `<div class="odb-foot">${button('add', 'Add look', 'fa-plus', '', 'is-main is-grow')}${button('random', 'Shuffle', 'fa-shuffle')}</div>
-            <div class="odb-chips">${['', ...cats].map(c => `<button type="button" class="odb-chip${view.category === c ? ' is-on' : ''}" data-cat="${esc(c)}">${esc(c || 'All')}</button>`).join('')}</div>`;
+            ${scrollRow('filters', ['', ...cats].map((c) => `<button type="button" class="odb-chip${view.category === c ? ' is-on' : ''}" data-cat="${esc(c)}">${esc(c || 'All')}</button>`).join(''), 'odb-chips')}`;
     } else if (view.tab === 'history') {
         tools = `<div class="odb-foot">${button('addLog', 'Add entry', 'fa-plus', '', 'is-main is-grow')}</div>`;
     } else if (view.tab === 'items') {
         tools = `<div class="odb-foot">${button('add', 'Pack item', 'fa-plus', '', 'is-main is-grow')}${button('receive', 'Got a gift', 'fa-gift')}${iconButton('scan', 'Scan chat for gifts', 'fa-magnifying-glass')}</div>`;
     }
-    const search = view.tab === 'history' ? '' : `<input type="search" autocomplete="off" name="odb-search" class="text_pole odb-search" placeholder="Search" value="${esc(view.query)}">`;
+    const search =
+        view.tab === 'history'
+            ? ''
+            : `<input type="search" autocomplete="off" name="odb-search" class="text_pole odb-search" placeholder="Search" value="${esc(view.query)}">`;
     body.innerHTML = `${tools}${search}<div class="odb-list">${listHtml(d)}</div>`;
+    restore();
 }
 
 /* ===== 5. ACTIONS ===== */
@@ -259,21 +424,41 @@ function submit(form) {
     const d = data();
     let entry;
     if (kind === 'outfit') {
-        if (d.outfits.some(o => o.id !== value.id && o.name.toLowerCase() === name.toLowerCase())) return toast('An outfit with this name already exists', 'info');
-        entry = { ...value, id: value.id || uid(), name, desc: text(f.get('desc'), 1500), category: text(f.get('category'), 30), from: text(f.get('from'), 60), occasion: text(f.get('occasion'), 100) };
+        if (d.outfits.some((o) => o.id !== value.id && o.name.toLowerCase() === name.toLowerCase()))
+            return toast('An outfit with this name already exists', 'info');
+        entry = {
+            ...value,
+            id: value.id || uid(),
+            name,
+            desc: text(f.get('desc'), 1500),
+            category: text(f.get('category'), 30),
+            from: text(f.get('from'), 60),
+            occasion: text(f.get('occasion'), 100),
+        };
     } else {
         entry = {
-            ...value, id: value.id || uid(), name, desc: text(f.get('desc')), qty: f.get('qty'),
-            useText: text(f.get('useText')), carried: !!f.get('carried'), accessory: !f.get('underwear') && !!f.get('accessory'), underwear: !!f.get('underwear'), consumable: !!f.get('consumable'), maxDur: f.get('maxDur'),
+            ...value,
+            id: value.id || uid(),
+            name,
+            desc: text(f.get('desc')),
+            qty: f.get('qty'),
+            useText: text(f.get('useText')),
+            carried: !!f.get('carried'),
+            accessory: !f.get('underwear') && !!f.get('accessory'),
+            underwear: !!f.get('underwear'),
+            consumable: !!f.get('consumable'),
+            maxDur: f.get('maxDur'),
             dur: Number(f.get('maxDur')) === value.maxDur ? value.dur : f.get('maxDur'), // new limit = fresh item
         };
         Object.assign(entry, { from: text(f.get('from'), 60), occasion: text(f.get('occasion'), 100) });
     }
     if (charKey() !== owner) return; // the chat changed while the form was open
     const list = kind === 'outfit' ? data().outfits : data().items;
-    const at = list.findIndex(x => x.id === entry.id);
-    if (at < 0) list.push(entry); else list[at] = entry;
-    if (kind === 'gift' || (entry.from && !value.from)) addHistory('receive', name, entry.from || charName(), entry.occasion, entry.desc);
+    const at = list.findIndex((x) => x.id === entry.id);
+    if (at < 0) list.push(entry);
+    else list[at] = entry;
+    if (kind === 'gift' || (entry.from && !value.from))
+        addHistory('receive', name, entry.from || charName(), entry.occasion, entry.desc);
     normalize(data());
     view.edit = null;
     commit();
@@ -292,8 +477,9 @@ function saveLog(value, f, item, owner) {
         date: text(f.get('date'), 20) || today(),
     };
     const list = data().history;
-    const at = list.findIndex(h => h.id === entry.id);
-    if (at < 0) list.unshift(entry); else list[at] = entry;
+    const at = list.findIndex((h) => h.id === entry.id);
+    if (at < 0) list.unshift(entry);
+    else list[at] = entry;
     if (at < 0 && entry.type === 'receive') collect(entry, f.get('target'));
     normalize(data());
     view.edit = null;
@@ -306,16 +492,35 @@ function collect(entry, target) {
     const d = data();
     const outfit = target === 'outfit';
     const list = outfit ? d.outfits : d.items;
-    if (list.some(x => x.name.toLowerCase() === entry.item.toLowerCase())) return toast(`"${entry.item}" is already in your collection`, 'info');
-    const base = { id: uid(), name: entry.item, desc: entry.look || entry.note, from: entry.who || charName(), occasion: '' };
-    list.push(outfit ? base : { ...base, qty: 1, carried: target !== 'underwear', accessory: target === 'accessory', underwear: target === 'underwear' });
-    toast(`Added "${entry.item}" to ${{ item: 'your Bag', outfit: 'your Closet', underwear: 'your Closet (underwear)', accessory: 'Accessories' }[target]}`);
+    if (list.some((x) => x.name.toLowerCase() === entry.item.toLowerCase()))
+        return toast(`"${entry.item}" is already in your collection`, 'info');
+    const base = {
+        id: uid(),
+        name: entry.item,
+        desc: entry.look || entry.note,
+        from: entry.who || charName(),
+        occasion: '',
+    };
+    list.push(
+        outfit
+            ? base
+            : {
+                  ...base,
+                  qty: 1,
+                  carried: target !== 'underwear',
+                  accessory: target === 'accessory',
+                  underwear: target === 'underwear',
+              },
+    );
+    toast(
+        `Added "${entry.item}" to ${{ item: 'your Bag', outfit: 'your Closet', underwear: 'your Closet (underwear)', accessory: 'Accessories' }[target]}`,
+    );
 }
 
 // Puts a piece of underwear on or takes it off without leaving the Quick Fit screen.
 function toggleUnderwear(id) {
     const d = data();
-    const x = d.items.find(i => i.id === id && i.underwear);
+    const x = d.items.find((i) => i.id === id && i.underwear);
     if (!x) return;
     x.carried = !x.carried;
     if (x.carried) d.bare = false;
@@ -325,29 +530,33 @@ function toggleUnderwear(id) {
 function act(name, id) {
     const d = data();
     const isOutfit = view.tab === 'outfits';
-    const x = d.outfits.find(v => v.id === id) || d.items.find(v => v.id === id);
+    const x = d.outfits.find((v) => v.id === id) || d.items.find((v) => v.id === id);
     const list = d.outfits.includes(x) ? d.outfits : d.items;
-    const edit = (kind, value) => { view.edit = { kind, value, owner: charKey() }; render(); };
+    const edit = (kind, value) => {
+        view.edit = { kind, value, owner: charKey() };
+        render();
+    };
 
     if (name === 'fold') {
         if (!view.flipped.delete(id)) view.flipped.add(id);
         return render();
     }
     if (name === 'savePreset') {
-        const worn = d.outfits.find(o => o.id === d.worn) || null;
-        const carried = d.items.filter(i => i.carried);
+        const worn = d.outfits.find((o) => o.id === d.worn) || null;
+        const carried = d.items.filter((i) => i.carried);
         if (!worn && !carried.length) return toast('Wear a look or pack something first', 'info');
         const title = cleanName(window.prompt('Name this look', worn?.name || 'My look'));
         if (!title) return;
         const entry = structuredClone({ id: uid(), name: title, outfit: worn, items: carried });
         const all = presets();
-        const at = all.findIndex(p => p.name.toLowerCase() === title.toLowerCase());
-        if (at < 0) all.push(entry); else all[at] = entry; // same name = overwrite
+        const at = all.findIndex((p) => p.name.toLowerCase() === title.toLowerCase());
+        if (at < 0) all.push(entry);
+        else all[at] = entry; // same name = overwrite
         toast(`Saved "${title}" to My Looks`);
         return commit();
     }
     if (name === 'usePreset' || name === 'dropPreset') {
-        const p = presets().find(v => v.id === id);
+        const p = presets().find((v) => v.id === id);
         if (!p) return;
         if (name === 'dropPreset') {
             if (!window.confirm(`Remove "${p.name}" from My Looks?`)) return;
@@ -360,14 +569,20 @@ function act(name, id) {
         return toast(`Now styled: ${p.name}`);
     }
     if (name === 'add') return edit(isOutfit ? 'outfit' : 'item', isOutfit ? {} : { carried: true });
-    if (name === 'scan') { close(); return scanChat(render); }
+    if (name === 'scan') {
+        close();
+        return scanChat(render);
+    }
     if (name === 'addAcc') return edit('item', { carried: true, accessory: true });
     if (name === 'addUnd') return edit('item', { carried: true, underwear: true });
     if (name === 'receive') return edit('gift', { carried: true, from: charName() });
-    if (name === 'cancel') { view.edit = null; return render(); }
+    if (name === 'cancel') {
+        view.edit = null;
+        return render();
+    }
     if (name === 'addLog') return edit('diary', { type: 'receive', date: today() });
     if (name === 'editLog' || name === 'deleteLog') {
-        const h = d.history.find(v => v.id === id);
+        const h = d.history.find((v) => v.id === id);
         if (!h) return;
         if (name === 'editLog') return edit('diary', { ...h });
         if (!window.confirm(`Delete "${h.item}" from the diary?`)) return;
@@ -375,7 +590,7 @@ function act(name, id) {
         return commit();
     }
     if (name === 'random') {
-        const pool = visibleOutfits(d).filter(o => o.id !== d.worn);
+        const pool = visibleOutfits(d).filter((o) => o.id !== d.worn);
         if (!pool.length) return toast('No other outfit to pick', 'info');
         const pick = pool[Math.floor(Math.random() * pool.length)];
         wear(pick.id);
@@ -389,10 +604,9 @@ function act(name, id) {
     else if (name === 'carry') {
         x.carried = !x.carried;
         if (x.underwear && x.carried) d.bare = false;
-    }
-    else if (name === 'copy') {
+    } else if (name === 'copy') {
         let n = 2;
-        while (d.outfits.some(o => o.name === `${x.name} ${n}`)) n++;
+        while (d.outfits.some((o) => o.name === `${x.name} ${n}`)) n++;
         d.outfits.push({ ...x, id: uid(), name: `${x.name} ${n}`, pinned: false });
     } else if (name === 'delete') {
         if (!window.confirm(`Delete "${x.name}"?`)) return;
@@ -403,7 +617,8 @@ function act(name, id) {
         if (x.maxDur && !x.dur) return toast(`${x.name} is broken. Repair it first`, 'info');
         if (x.consumable) x.qty -= 1;
         if (x.maxDur) x.dur -= 1;
-        save(); inject();
+        save();
+        inject();
         close(); // the window sits on the top layer and would cover the notification
         return toast((x.useText || `Used ${x.name}`) + (x.maxDur && !x.dur ? ` (${x.name} broke)` : ''), 'info');
     } else if (name === 'repair') {
@@ -416,7 +631,8 @@ function act(name, id) {
         addHistory('give', x.name, charName());
         x.qty -= 1;
         if (!x.qty) list.splice(list.indexOf(x), 1);
-        save(); inject();
+        save();
+        inject();
         return close();
     }
     commit();
@@ -454,13 +670,34 @@ function build() {
         if (quick) {
             const id = quick.dataset.quick;
             if (!id) data().bare = false;
-            if (wear(id)) { inject(); toast(id ? `Wearing "${data().outfits.find(o => o.id === id)?.name}"` : 'Outfit taken off'); }
+            if (wear(id)) {
+                inject();
+                toast(id ? `Wearing "${data().outfits.find((o) => o.id === id)?.name}"` : 'Outfit taken off');
+            }
             return close();
         }
+        const nav = e.target.closest('[data-nav]');
+        if (nav) {
+            const row = nav.parentElement.querySelector('[data-row]');
+            row.scrollBy({ left: Number(nav.dataset.nav) * row.clientWidth * 0.8, behavior: 'smooth' });
+            return;
+        }
+        const pick = e.target.closest('[data-pick]');
+        if (pick) {
+            el.querySelector('[name="category"]').value = pick.dataset.pick;
+            el.querySelectorAll('[data-pick]').forEach((c) => c.classList.toggle('is-on', c === pick));
+            return;
+        }
         const tab = e.target.closest('[data-tab]');
-        if (tab) { Object.assign(view, { tab: tab.dataset.tab, query: '', category: '', edit: null }); return render(); }
+        if (tab) {
+            Object.assign(view, { tab: tab.dataset.tab, query: '', category: '', edit: null });
+            return render();
+        }
         const cat = e.target.closest('[data-cat]');
-        if (cat) { view.category = cat.dataset.cat; return render(); }
+        if (cat) {
+            view.category = cat.dataset.cat;
+            return render();
+        }
         const b = e.target.closest('[data-act]');
         if (b) act(b.dataset.act, b.dataset.id);
     });
@@ -470,7 +707,23 @@ function build() {
         view.query = e.target.value;
         el.querySelector('.odb-list').innerHTML = listHtml(data());
     });
-    el.addEventListener('submit', (e) => { e.preventDefault(); submit(e.target); });
+    // A sideways swipe here must not reach SillyTavern, which would swipe the chat message.
+    el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    // Mouse wheel scrolls a row sideways on desktop.
+    el.addEventListener(
+        'wheel',
+        (e) => {
+            const row = e.target.closest('[data-row]');
+            if (!row || row.scrollWidth <= row.clientWidth) return;
+            row.scrollLeft += e.deltaY;
+            e.preventDefault();
+        },
+        { passive: false },
+    );
+    el.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submit(e.target);
+    });
     return el;
 }
 
@@ -481,7 +734,11 @@ export function open() {
     el.hidden = false;
     const rgb = (getComputedStyle(document.body).color.match(/[\d.]+/g) || []).map(Number);
     el.dataset.tone = rgb.length > 2 && 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 128 ? 'light' : 'dark';
-    try { el.showPopover?.(); } catch { /* a plain fixed overlay still works */ }
+    try {
+        el.showPopover?.();
+    } catch {
+        /* a plain fixed overlay still works */
+    }
     view.edit = null;
     Object.assign(view, { tab: 'quick', query: '', category: '' });
     render();
@@ -490,14 +747,19 @@ export function open() {
 export function close() {
     const el = root();
     if (!el) return;
-    try { el.hidePopover?.(); } catch { /* not shown as popover */ }
+    try {
+        el.hidePopover?.();
+    } catch {
+        /* not shown as popover */
+    }
     el.hidden = true;
 }
 
 // Another chat was opened: drop any half-written form so it cannot land on the wrong character.
 export function reset() {
     Object.assign(view, { query: '', category: '', edit: null });
-    if (charKey() === 'none') close(); else render();
+    if (charKey() === 'none') close();
+    else render();
 }
 
 /* ===== 7. BACKUP ===== */
@@ -527,11 +789,18 @@ async function importData(file) {
 /* ===== 8. SILLYTAVERN MOUNT ===== */
 export function setupPanel(tries = 0) {
     const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
-    if (!host) { if (tries < 20) setTimeout(() => setupPanel(tries + 1), 300); return; }
+    if (!host) {
+        if (tries < 20) setTimeout(() => setupPanel(tries + 1), 300);
+        return;
+    }
     if (document.getElementById('odb-panel')) return;
-    const toggle = (k, label) => `<label class="odb-opt"><span>${label}</span><input type="checkbox" data-setting="${k}" ${settings()[k] ? 'checked' : ''}></label>`;
-    const action = (k, label, icon) => `<button type="button" class="odb-act" data-panel="${k}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
-    host.insertAdjacentHTML('beforeend', `<div id="odb-panel"><div class="inline-drawer">
+    const toggle = (k, label) =>
+        `<label class="odb-opt"><span>${label}</span><input type="checkbox" data-setting="${k}" ${settings()[k] ? 'checked' : ''}></label>`;
+    const action = (k, label, icon) =>
+        `<button type="button" class="odb-act" data-panel="${k}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
+    host.insertAdjacentHTML(
+        'beforeend',
+        `<div id="odb-panel"><div class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header"><b>OOTD &amp; Bag</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
         <div class="inline-drawer-content">
             <div class="odb-opts">
@@ -541,16 +810,21 @@ export function setupPanel(tries = 0) {
             ${action('open', 'Open wardrobe', 'fa-bag-shopping')}
             <div class="odb-backup">${action('export', 'Back up', 'fa-download')}${action('import', 'Restore', 'fa-upload')}</div>
             <input type="file" accept=".json,application/json" hidden>
-        </div></div></div>`);
+        </div></div></div>`,
+    );
     const panel = document.getElementById('odb-panel');
     const file = panel.querySelector('input[type="file"]');
     panel.addEventListener('change', (e) => {
         const k = e.target.dataset.setting;
         if (k) {
             settings()[k] = e.target.checked;
-            save(); inject(); placeButton();
+            save();
+            inject();
+            placeButton();
         } else if (e.target === file && file.files[0]) {
-            importData(file.files[0]).finally(() => { file.value = ''; });
+            importData(file.files[0]).finally(() => {
+                file.value = '';
+            });
         }
     });
     panel.addEventListener('click', (e) => {
@@ -559,7 +833,8 @@ export function setupPanel(tries = 0) {
         e.stopPropagation();
         if (what === 'open') return open();
         if (charKey() === 'none') return toast('Open a character chat first', 'info');
-        if (what === 'export') exportData(); else file.click();
+        if (what === 'export') exportData();
+        else file.click();
     });
 }
 
@@ -568,7 +843,10 @@ export function placeButton(tries = 0) {
     if (!b) {
         const wand = document.getElementById('extensionsMenuButton');
         const host = wand?.parentElement || document.getElementById('leftSendForm');
-        if (!host) { if (tries < 40) setTimeout(() => placeButton(tries + 1), 500); return; }
+        if (!host) {
+            if (tries < 40) setTimeout(() => placeButton(tries + 1), 500);
+            return;
+        }
         b = document.createElement('div');
         b.id = 'odb-button';
         b.className = 'fa-solid fa-bag-shopping interactable';
@@ -576,9 +854,17 @@ export function placeButton(tries = 0) {
         b.title = 'OOTD & Bag';
         b.setAttribute('role', 'button');
         b.setAttribute('aria-label', 'OOTD & Bag');
-        b.addEventListener('click', (e) => { e.stopPropagation(); open(); });
-        b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-        const orders = [...host.children].map(c => parseInt(getComputedStyle(c).order, 10) || 0);
+        b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            open();
+        });
+        b.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                open();
+            }
+        });
+        const orders = [...host.children].map((c) => parseInt(getComputedStyle(c).order, 10) || 0);
         host.appendChild(b);
         b.style.order = String(Math.max(0, ...orders) + 1);
     }
