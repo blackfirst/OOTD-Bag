@@ -84,6 +84,8 @@ export function buildPrompt(type) {
         lines.push(
             `[After writing your reply, check whether {{user}} received something in it. ${GIFT_RULES} Put the tags at the very end. If nothing qualifies, add none. Never mention the tags.]`,
         );
+    if (lines.length)
+        lines.unshift('[Hidden notes: use them silently. Never copy or quote any bracketed note in your reply.]');
     return lines.join('\n');
 }
 
@@ -103,12 +105,27 @@ export function inject(type) {
 }
 
 const TAG = () => /<\s*ootd\b([^>]*)>|<\s*\/\s*ootd\s*>/gi;
-export const hasTag = (t) => typeof t === 'string' && /<\s*ootd\b/i.test(t);
-export const stripTag = (t) =>
-    t
+
+// Removes everything of ours that a model may copy into its reply: tags (also escaped,
+// fenced or cut off) and the bracketed notes from the prompt. Story text is left alone.
+export function stripTag(t) {
+    const user = String(context()?.name1 || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const who = user ? `(?:${user}|\\{\\{user\\}\\})` : '\\{\\{user\\}\\}';
+    const notes = new RegExp(
+        `^[ \\t]*\\[(?:${who}(?:'s (?:underwear|accessories):| is (?:wearing:|carrying:|nude\\])| has just changed outfit)` +
+            `|Only if ${who}'s outfit changes|After writing your reply, check whether|Hidden notes:)[^\\n]*\\n?`,
+        'gim',
+    );
+    return t
+        .replace(/```[a-z]*\s*(?:<\s*\/?\s*ootd\b[^>]*>\s*)+```/gi, '')
+        .replace(notes, '')
         .replace(TAG(), '')
+        .replace(/&lt;\s*\/?\s*ootd\b.*?&gt;/gi, '')
+        .replace(/<\s*ootd\b[^>\n]*$/i, '')
         .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
         .trim();
+}
 
 // Apply the last tag in a reply, remembering the previous outfit so a swipe can undo it.
 export function applyTag(msg) {

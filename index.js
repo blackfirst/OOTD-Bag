@@ -4,7 +4,7 @@
 import * as ST from '../../../../script.js';
 import { eventSource, event_types } from '../../../../script.js';
 import { context, settings, save } from './store.js';
-import { inject, hasTag, stripTag, applyTag, syncWithMessage } from './prompt.js';
+import { inject, stripTag, applyTag, syncWithMessage } from './prompt.js';
 import { readGifts, offerGifts } from './gifts.js';
 import { setupPanel, placeButton, render, reset, close } from './ui.js';
 
@@ -29,7 +29,7 @@ function handleReply(id) {
     const c = context();
     const idx = Number.isInteger(id) ? id : (c?.chat?.length || 0) - 1;
     const msg = c?.chat?.[idx];
-    if (msg && !msg.is_user && hasTag(msg.mes)) {
+    if (msg && !msg.is_user && typeof msg.mes === 'string' && stripTag(msg.mes) !== msg.mes.trim()) {
         if (settings().autoTag) applyTag(msg);
         const raw = msg.mes;
         const gifts = settings().gifts ? readGifts(raw) : [];

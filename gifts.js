@@ -14,7 +14,7 @@ export function readGifts(source) {
             note: text(attr(m[1], 'note'), 100),
             look: text(attr(m[1], 'look'), 500),
         }))
-        .filter((g) => g.name);
+        .filter((g) => g.name && g.name !== 'NAME'); // skip the example from the rules;
 }
 
 // Asks before saving anything, and skips what is already owned. Returns how many were added.
