@@ -64,10 +64,11 @@ export function normalize(raw) {
         qty: Math.max(0, Math.min(9999, parseInt(i.qty, 10) || 0)),
         useText: text(i.useText, 500),
         carried: !!i.carried,
-        accessory: !!i.accessory, // worn from the Closet; "carried" means "on"
+        accessory: !!i.accessory && !i.underwear, // worn from the Closet; "carried" means "on"
+        underwear: !!i.underwear, // also worn from the Closet
         consumable: !!i.consumable,
-        maxDur: i.consumable || i.accessory ? 0 : clamp(i.maxDur, 0, 999, 0),
-        dur: i.consumable || i.accessory ? 0 : clamp(i.dur, 0, clamp(i.maxDur, 0, 999, 0), clamp(i.maxDur, 0, 999, 0)),
+        maxDur: i.consumable || i.accessory || i.underwear ? 0 : clamp(i.maxDur, 0, 999, 0),
+        dur: i.consumable || i.accessory || i.underwear ? 0 : clamp(i.dur, 0, clamp(i.maxDur, 0, 999, 0), clamp(i.maxDur, 0, 999, 0)),
         from: text(i.from, 60),
         occasion: text(i.occasion, 100),
     }));
@@ -81,6 +82,8 @@ export function normalize(raw) {
         date: text(h.date, 20),
     }));
     if (!d.outfits.some(o => o.id === d.worn)) d.worn = '';
+    // "Wearing nothing" only holds while no outfit and no underwear is on.
+    d.bare = !!d.bare && !d.worn && !d.items.some(i => i.underwear && i.carried);
     if (!d.notice || typeof d.notice !== 'object') d.notice = null;
     return d;
 }
@@ -127,10 +130,22 @@ export function wear(id, byUser = true) {
     const d = data();
     if (d.worn === id) return false;
     d.worn = id;
+    if (id) d.bare = false;
     const c = context();
     d.notice = byUser && id ? { at: c?.chat?.length || 0, chat: String(c?.getCurrentChatId?.() ?? '') } : null;
     save();
     return true;
+}
+
+// Takes off the outfit and all underwear. Accessories stay as they are.
+export function wearNothing() {
+    const d = data();
+    const c = context();
+    d.worn = '';
+    d.items.forEach(i => { if (i.underwear) i.carried = false; });
+    d.bare = true;
+    d.notice = { at: c?.chat?.length || 0, chat: String(c?.getCurrentChatId?.() ?? '') };
+    save();
 }
 
 export function addHistory(type, item, who, note = '', look = '') {

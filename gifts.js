@@ -27,7 +27,7 @@ export function offerGifts(gifts) {
         if (!window.confirm(`Keep "${g.name}" from ${from}?`)) continue;
         list.push(outfit
             ? { id: uid(), name: g.name, desc: g.look || g.note, from }
-            : { id: uid(), name: g.name, desc: g.look || g.note, qty: 1, from, carried: g.type !== 'accessory', accessory: g.type === 'accessory' });
+            : { id: uid(), name: g.name, desc: g.look || g.note, qty: 1, from, carried: !['accessory', 'underwear'].includes(g.type), accessory: g.type === 'accessory', underwear: g.type === 'underwear' });
         addHistory('receive', g.name, from, g.note, g.look);
         added++;
     }
