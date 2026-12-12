@@ -5,7 +5,7 @@ import * as ST from '../../../../script.js';
 import { eventSource, event_types } from '../../../../script.js';
 import { context, settings, save } from './store.js';
 import { inject, stripTag, applyTag, syncWithMessage } from './prompt.js';
-import { readGifts, offerGifts } from './gifts.js';
+import { readGifts, addGifts } from './gifts.js';
 import { setupPanel, placeButton, render, reset, close } from './ui.js';
 
 function on(name, fn) {
@@ -34,10 +34,10 @@ function handleReply(id) {
         const raw = msg.mes;
         const gifts = settings().gifts ? readGifts(raw) : [];
         const chatId = c.getCurrentChatId?.();
-        // Ask after the message is on screen, and only if the same chat is still open.
+        // Save after the message is on screen, and only if the same chat is still open.
         if (gifts.length)
             setTimeout(() => {
-                if (context()?.getCurrentChatId?.() === chatId && offerGifts(gifts)) render();
+                if (context()?.getCurrentChatId?.() === chatId && addGifts(gifts)) render();
             }, 300);
         msg.mes = stripTag(raw);
         if (msg.swipes?.[msg.swipe_id] === raw) msg.swipes[msg.swipe_id] = msg.mes;

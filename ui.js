@@ -11,7 +11,7 @@ import {
     charKey,
     cleanName,
     text,
-    today,
+    diaryDate,
     addHistory,
     settings,
     replaceData,
@@ -469,7 +469,7 @@ function saveLog(value, f, item, owner) {
         who: text(f.get('who'), 60),
         note: text(f.get('note'), 100),
         look: text(f.get('look'), 500),
-        date: text(f.get('date'), 20) || today(),
+        date: text(f.get('date'), 40) || diaryDate(),
     };
     const list = data().history;
     const at = list.findIndex((h) => h.id === entry.id);
@@ -575,7 +575,7 @@ function act(name, id) {
         view.edit = null;
         return render();
     }
-    if (name === 'addLog') return edit('diary', { type: 'receive', date: today() });
+    if (name === 'addLog') return edit('diary', { type: 'receive', date: diaryDate() });
     if (name === 'editLog' || name === 'deleteLog') {
         const h = d.history.find((v) => v.id === id);
         if (!h) return;

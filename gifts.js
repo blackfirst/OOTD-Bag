@@ -13,12 +13,13 @@ export function readGifts(source) {
             type: attr(m[1], 'type').toLowerCase(),
             note: text(attr(m[1], 'note'), 100),
             look: text(attr(m[1], 'look'), 500),
+            date: text(attr(m[1], 'date'), 40),
         }))
         .filter((g) => g.name && g.name !== 'NAME'); // skip the example from the rules;
 }
 
-// Asks before saving anything, and skips what is already owned. Returns how many were added.
-export function offerGifts(gifts) {
+// Saves new gifts straight away, with a notification for each. Skips what is already owned.
+export function addGifts(gifts) {
     let added = 0;
     for (const g of gifts) {
         const d = data();
@@ -26,7 +27,6 @@ export function offerGifts(gifts) {
         const list = outfit ? d.outfits : d.items;
         if (list.some((x) => x.name.toLowerCase() === g.name.toLowerCase())) continue;
         const from = g.from || charName();
-        if (!window.confirm(`Keep "${g.name}" from ${from}?`)) continue;
         list.push(
             outfit
                 ? { id: uid(), name: g.name, desc: g.look || g.note, from }
@@ -41,14 +41,14 @@ export function offerGifts(gifts) {
                       underwear: g.type === 'underwear',
                   },
         );
-        addHistory('receive', g.name, from, g.note, g.look);
+        addHistory('receive', g.name, from, g.note, g.look, g.date);
+        toast(`You got "${g.name}" from ${from}`);
         added++;
     }
     if (added) {
         data();
         save();
         inject();
-        toast(`${added} new in your collection`);
     }
     return added;
 }
@@ -79,7 +79,7 @@ export async function scanChat(done) {
         });
         if (context()?.getCurrentChatId?.() !== chatId) return; // another chat was opened meanwhile
         const found = readGifts(reply);
-        if (!offerGifts(found)) toast('No new gifts added', 'info');
+        if (!addGifts(found)) toast('No new gifts added', 'info');
         done?.();
     } catch (e) {
         console.error('[OOTD & Bag] scan:', e);

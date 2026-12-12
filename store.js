@@ -12,6 +12,32 @@ export const save = () => saveSettingsDebounced();
 
 export const today = () => new Date().toLocaleDateString('en-GB');
 
+// Dates written in the story: 2026-12-12, 12/12/2026, 12 December, December 12, Day 3, and Thai month names.
+const MONTH = '(?:January|February|March|April|May|June|July|August|September|October|November|December)';
+const THAI_MONTH =
+    '(?:\u0e21\u0e01\u0e23\u0e32\u0e04\u0e21|\u0e01\u0e38\u0e21\u0e20\u0e32\u0e1e\u0e31\u0e19\u0e18\u0e4c|\u0e21\u0e35\u0e19\u0e32\u0e04\u0e21|\u0e40\u0e21\u0e29\u0e32\u0e22\u0e19|\u0e1e\u0e24\u0e29\u0e20\u0e32\u0e04\u0e21|\u0e21\u0e34\u0e16\u0e38\u0e19\u0e32\u0e22\u0e19|\u0e01\u0e23\u0e01\u0e0e\u0e32\u0e04\u0e21|\u0e2a\u0e34\u0e07\u0e2b\u0e32\u0e04\u0e21|\u0e01\u0e31\u0e19\u0e22\u0e32\u0e22\u0e19|\u0e15\u0e38\u0e25\u0e32\u0e04\u0e21|\u0e1e\u0e24\u0e28\u0e08\u0e34\u0e01\u0e32\u0e22\u0e19|\u0e18\u0e31\u0e19\u0e27\u0e32\u0e04\u0e21)';
+const STORY_DATE = new RegExp(
+    [
+        '\\b\\d{4}-\\d{2}-\\d{2}\\b',
+        '\\b\\d{1,2}/\\d{1,2}/\\d{2,4}\\b',
+        `\\b\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH}(?:,?\\s+\\d{4})?`,
+        `\\b${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?:,?\\s+\\d{4})?`,
+        `\\d{1,2}\\s*${THAI_MONTH}(?:\\s*\\d{4})?`,
+        '\\bDay\\s+\\d+\\b',
+    ].join('|'),
+    'gi',
+);
+
+// The most recent date in the chat, or the real date when the story never gives one.
+export function diaryDate() {
+    const chat = context()?.chat || [];
+    for (let i = chat.length - 1; i >= Math.max(0, chat.length - 40); i--) {
+        const found = String(chat[i]?.mes || '').match(STORY_DATE);
+        if (found) return found[found.length - 1];
+    }
+    return today();
+}
+
 export const text = (v, max = 500) =>
     String(v ?? '')
         .trim()
@@ -90,7 +116,7 @@ export function normalize(raw) {
             who: text(h.who, 60),
             note: text(h.note, 100),
             look: text(h.look, 500),
-            date: text(h.date, 20),
+            date: text(h.date, 40),
         }));
     if (!d.outfits.some((o) => o.id === d.worn)) d.worn = '';
     // "Nude" only holds while no outfit and no underwear is on.
@@ -163,6 +189,6 @@ export function wearNothing() {
     save();
 }
 
-export function addHistory(type, item, who, note = '', look = '') {
-    data().history.unshift({ id: uid(), type, item, who, note, look, date: today() });
+export function addHistory(type, item, who, note = '', look = '', date = '') {
+    data().history.unshift({ id: uid(), type, item, who, note, look, date: date || diaryDate() });
 }
