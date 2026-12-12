@@ -99,6 +99,7 @@
 #odb-window .odb-desc { margin: 0; text-align: left; font-size: .92em; opacity: .8; white-space: pre-wrap; overflow-wrap: anywhere; }
 #odb-window .odb-log { flex-direction: row; align-items: center; }
 #odb-window .odb-log small { opacity: .65; }
+#odb-window .odb-log .odb-icon { width: 34px; min-height: 34px; }
 #odb-window .odb-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 20px; opacity: .55; text-align: center; }
 #odb-window .odb-empty i { font-size: 2.2em; }
 #odb-window .odb-empty p { margin: 0; }
@@ -125,6 +126,7 @@
     background: var(--odb-soft); border: 1px solid var(--odb-line); border-radius: 12px;
 }
 #odb-window textarea.text_pole { resize: vertical; min-height: 88px; }
+#odb-window select.text_pole { appearance: auto; color-scheme: inherit; }
 #odb-window .text_pole:focus { border-color: var(--odb-accent); }
 #odb-window .odb-savebar { position: sticky; bottom: -16px; padding: 10px 0; background: var(--odb-base); }
 #odb-window .odb-form .odb-thumb { width: 96px; height: 96px; }

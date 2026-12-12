@@ -10,6 +10,8 @@ export const context = () => (typeof SillyTavern?.getContext === 'function' ? Si
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const save = () => saveSettingsDebounced();
 
+export const today = () => new Date().toLocaleDateString('en-GB');
+
 export const text = (v, max = 500) => String(v ?? '').trim().slice(0, max);
 // Names go inside the hidden tag, so they cannot hold quotes, angle brackets or "|".
 export const cleanName = (v) => text(v, 60).replace(/["<>|“”]/g, '').replace(/\s+/g, ' ');
@@ -70,6 +72,7 @@ export function normalize(raw) {
         occasion: text(i.occasion, 100),
     }));
     d.history = list(d.history).slice(0, 200).map(h => ({
+        id: typeof h.id === 'string' && /^[a-z0-9]+$/.test(h.id) ? h.id : uid(),
         type: h.type === 'give' ? 'give' : 'receive',
         item: cleanName(h.item),
         who: text(h.who, 60),
@@ -130,5 +133,5 @@ export function wear(id, byUser = true) {
 }
 
 export function addHistory(type, item, who, note = '') {
-    data().history.unshift({ type, item, who, note, date: new Date().toLocaleDateString('en-GB') });
+    data().history.unshift({ id: uid(), type, item, who, note, date: today() });
 }

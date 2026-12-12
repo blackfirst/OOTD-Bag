@@ -1,7 +1,7 @@
 // LOAD ORDER 5/5: interface
 // OOTD & Bag - the window (outfits, bag, history) and the button beside the chat box
 
-import { ID, data, save, wear, uid, charName, charKey, cleanName, text, addHistory, settings, replaceData, normalize, presets, applyPreset, condition } from './store.js';
+import { ID, data, save, wear, uid, charName, charKey, cleanName, text, today, addHistory, settings, replaceData, normalize, presets, applyPreset, condition } from './store.js';
 import { inject } from './prompt.js';
 import { scanChat } from './gifts.js';
 
@@ -148,12 +148,14 @@ function listHtml(d) {
         const entry = (h) => `<article class="odb-card odb-log">
             <span class="odb-thumb"><i class="fa-solid ${h.type === 'give' ? 'fa-arrow-up' : 'fa-arrow-down'}"></i></span>
             <div class="odb-info"><b>${h.type === 'give' ? 'Gave' : 'Received'} ${esc(h.item)}</b>
-            <small>${esc([(h.type === 'give' ? 'To ' : 'From ') + h.who, h.note, h.date].filter(Boolean).join(' · '))}</small></div></article>`;
+            <small>${esc([h.who && (h.type === 'give' ? 'To ' : 'From ') + h.who, h.note, h.date].filter(Boolean).join(' · '))}</small></div>
+            ${iconButton('editLog', 'Edit entry', 'fa-pen', h.id)}
+            ${iconButton('deleteLog', 'Delete entry', 'fa-trash', h.id, 'is-danger')}</article>`;
         const group = (type, label) => {
             const rows = d.history.filter(h => h.type === type);
             return rows.length ? section(type, `${label} (${rows.length})`, rows.map(entry).join('')) : '';
         };
-        return group('receive', 'Received') + group('give', 'Gave') || empty('fa-clock-rotate-left', 'Your style diary is empty');
+        return group('receive', 'Received') + group('give', 'Gave') || empty('fa-clock-rotate-left', 'Your style diary is empty. Tap Add entry.');
     }
     if (view.tab === 'outfits') return closetHtml(d);
     const list = d.items.filter(i => !i.accessory && matches(i)).map(itemCard);
@@ -167,11 +169,28 @@ function field(name, label, value, type = 'text') {
     return `<label>${label}<input class="text_pole" autocomplete="off" type="${type}" name="${name}" value="${esc(value)}"${type === 'number' ? ' min="0" max="9999"' : ''}></label>`;
 }
 
+function selectField(name, label, value, options) {
+    return `<label>${label}<select class="text_pole" name="${name}">${options.map(([v, l]) => `<option value="${v}"${v === value ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+}
+
+function diaryFormHtml(v) {
+    return field('odbTitle', 'Item name', v.item)
+        + selectField('type', 'Type', v.type, [['receive', 'Received'], ['give', 'Gave']])
+        + field('who', 'Person (given by, or given to)', v.who)
+        + field('note', 'Note', v.note)
+        + field('date', 'Date', v.date)
+        + (v.id ? '' : selectField('target', 'Also add to (received entries only)', v.target || 'item', [
+            ['item', 'Bag'], ['outfit', 'Closet (outfit)'], ['accessory', 'Accessories'], ['none', 'Diary only'],
+        ]));
+}
+
 function formHtml() {
     const { kind, value: v } = view.edit;
     const check = (name, label) => `<label class="odb-check"><input type="checkbox" name="${name}" ${v[name] ? 'checked' : ''}> ${label}</label>`;
     let body;
-    if (kind === 'outfit') {
+    if (kind === 'diary') {
+        body = diaryFormHtml(v);
+    } else if (kind === 'outfit') {
         body = field('odbTitle', 'Outfit name', v.name)
             + field('desc', 'Full outfit description', v.desc, 'area')
             + `<label>Category<input class="text_pole" autocomplete="off" name="category" list="odb-cats" value="${esc(v.category)}"></label>
@@ -188,7 +207,8 @@ function formHtml() {
             + check('accessory', 'Accessory (kept in Closet)') + check('carried', 'Wear or carry now') + check('consumable', 'Quantity goes down on use')
             + field('maxDur', 'Durability in uses (0 = never wears out)', v.maxDur ?? 0, 'number');
     }
-    const title = `${v.id ? 'Edit' : 'New'} ${kind === 'outfit' ? 'outfit' : kind === 'gift' ? 'gift' : 'item'}`;
+    const labels = { outfit: 'outfit', gift: 'gift', diary: 'diary entry', item: 'item' };
+    const title = `${v.id ? 'Edit' : 'New'} ${labels[kind] || 'item'}`;
     return `<form class="odb-form"><h3>${title}</h3>${body}<div class="odb-foot odb-savebar">
         <button type="submit" class="odb-btn is-main is-grow"><i class="fa-solid fa-floppy-disk"></i><span>Save</span></button>
         ${button('cancel', 'Cancel', 'fa-xmark')}</div></form>`;
@@ -229,6 +249,8 @@ export function render() {
         if (view.category && !cats.includes(view.category)) view.category = '';
         tools = `<div class="odb-foot">${button('add', 'Add look', 'fa-plus', '', 'is-main is-grow')}${button('random', 'Shuffle', 'fa-shuffle')}</div>
             <div class="odb-chips">${['', ...cats].map(c => `<button type="button" class="odb-chip${view.category === c ? ' is-on' : ''}" data-cat="${esc(c)}">${esc(c || 'All')}</button>`).join('')}</div>`;
+    } else if (view.tab === 'history') {
+        tools = `<div class="odb-foot">${button('addLog', 'Add entry', 'fa-plus', '', 'is-main is-grow')}</div>`;
     } else if (view.tab === 'items') {
         tools = `<div class="odb-foot">${button('add', 'Pack item', 'fa-plus', '', 'is-main is-grow')}${button('receive', 'Got a gift', 'fa-gift')}${iconButton('scan', 'Scan chat for gifts', 'fa-magnifying-glass')}</div>`;
     }
@@ -242,6 +264,7 @@ async function submit(form) {
     const f = new FormData(form);
     const name = cleanName(f.get('odbTitle'));
     if (!name) return toast('Enter a name first', 'info');
+    if (kind === 'diary') return saveLog(value, f, name, owner);
     const d = data();
     let entry;
     if (kind === 'outfit') {
@@ -268,6 +291,38 @@ async function submit(form) {
     normalize(data());
     view.edit = null;
     commit();
+}
+
+// Diary entries only change the diary. The bag and closet are not touched.
+function saveLog(value, f, item, owner) {
+    if (charKey() !== owner) return; // the chat changed while the form was open
+    const entry = {
+        id: value.id || uid(),
+        type: f.get('type') === 'give' ? 'give' : 'receive',
+        item,
+        who: text(f.get('who'), 60),
+        note: text(f.get('note'), 100),
+        date: text(f.get('date'), 20) || today(),
+    };
+    const list = data().history;
+    const at = list.findIndex(h => h.id === entry.id);
+    if (at < 0) list.unshift(entry); else list[at] = entry;
+    if (at < 0 && entry.type === 'receive') collect(entry, f.get('target'));
+    normalize(data());
+    view.edit = null;
+    commit();
+}
+
+// Adds the received thing to the Bag, Closet or Accessories. Skips what is already owned.
+function collect(entry, target) {
+    if (!['item', 'outfit', 'accessory'].includes(target)) return;
+    const d = data();
+    const outfit = target === 'outfit';
+    const list = outfit ? d.outfits : d.items;
+    if (list.some(x => x.name.toLowerCase() === entry.item.toLowerCase())) return toast(`"${entry.item}" is already in your collection`, 'info');
+    const base = { id: uid(), name: entry.item, desc: entry.note, from: entry.who || charName(), occasion: '' };
+    list.push(outfit ? base : { ...base, qty: 1, carried: true, accessory: target === 'accessory' });
+    toast(`Added "${entry.item}" to ${{ item: 'your Bag', outfit: 'your Closet', accessory: 'Accessories' }[target]}`);
 }
 
 function act(name, id) {
@@ -312,6 +367,15 @@ function act(name, id) {
     if (name === 'addAcc') return edit('item', { carried: true, accessory: true });
     if (name === 'receive') return edit('gift', { carried: true, from: charName() });
     if (name === 'cancel') { view.edit = null; return render(); }
+    if (name === 'addLog') return edit('diary', { type: 'receive', date: today() });
+    if (name === 'editLog' || name === 'deleteLog') {
+        const h = d.history.find(v => v.id === id);
+        if (!h) return;
+        if (name === 'editLog') return edit('diary', { ...h });
+        if (!window.confirm(`Delete "${h.item}" from the diary?`)) return;
+        d.history.splice(d.history.indexOf(h), 1);
+        return commit();
+    }
     if (name === 'random') {
         const pool = visibleOutfits(d).filter(o => o.id !== d.worn);
         if (!pool.length) return toast('No other outfit to pick', 'info');
