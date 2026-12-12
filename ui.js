@@ -322,10 +322,7 @@ function quickTile(attr, label, icon, on) {
 }
 
 // One line that scrolls left and right. `key` keeps its position between redraws.
-const navButton = (dir, label, icon) =>
-    `<button type="button" class="odb-nav" data-nav="${dir}" aria-label="${label}"><i class="fa-solid ${icon}"></i></button>`;
-const scrollRow = (key, inner, cls = 'odb-strip') =>
-    `<div class="odb-scroll">${navButton(-1, 'Scroll left', 'fa-chevron-left')}<div class="${cls}" data-row="${key}">${inner}</div>${navButton(1, 'Scroll right', 'fa-chevron-right')}</div>`;
+const scrollRow = (key, inner, cls = 'odb-strip') => `<div class="${cls}" data-row="${key}">${inner}</div>`;
 
 // Tapping an outfit wears it and closes the window; underwear and accessories toggle in place.
 function renderQuick(d, body) {
@@ -371,8 +368,6 @@ export function render() {
     const restore = () =>
         body.querySelectorAll('[data-row]').forEach((row) => {
             row.scrollLeft = scrolled.get(row.dataset.row) || 0;
-            // no arrows when everything already fits
-            row.parentElement.classList.toggle('is-still', row.scrollWidth <= row.clientWidth + 1);
         });
     const tab = (key, label, icon) =>
         `<button type="button" class="odb-tab${view.tab === key ? ' is-on' : ''}" data-tab="${key}" aria-pressed="${view.tab === key}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
@@ -675,12 +670,6 @@ function build() {
                 toast(id ? `Wearing "${data().outfits.find((o) => o.id === id)?.name}"` : 'Outfit taken off');
             }
             return close();
-        }
-        const nav = e.target.closest('[data-nav]');
-        if (nav) {
-            const row = nav.parentElement.querySelector('[data-row]');
-            row.scrollBy({ left: Number(nav.dataset.nav) * row.clientWidth * 0.8, behavior: 'smooth' });
-            return;
         }
         const pick = e.target.closest('[data-pick]');
         if (pick) {

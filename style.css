@@ -225,7 +225,6 @@
     flex: none;
     gap: 6px;
     overflow-x: auto;
-    scrollbar-width: none;
     padding: 2px 0;
 }
 #odb-window .odb-chip {
@@ -443,8 +442,7 @@
     min-width: 0;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    padding: 2px;
+    padding: 2px 2px 8px;
 }
 #odb-window .odb-quick {
     display: flex;
@@ -481,31 +479,25 @@
     font-weight: 600;
 }
 
-/* arrow buttons: only where there is a mouse, phones just swipe */
-#odb-window .odb-scroll {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
+/* scrollbar under each sideways row, in the theme colour */
+#odb-window [data-row]::-webkit-scrollbar {
+    height: 8px;
 }
-#odb-window .odb-scroll > [data-row] {
-    flex: 1;
-    min-width: 0;
+#odb-window [data-row]::-webkit-scrollbar-track {
+    background: transparent;
 }
-#odb-window .odb-nav {
-    display: none;
-    flex: none;
-    width: 28px;
-    height: 36px;
-    padding: 0;
+#odb-window [data-row]::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--odb-text) 30%, transparent);
 }
-@media (hover: hover) and (pointer: fine) {
-    #odb-window .odb-nav {
-        display: block;
-    }
-    #odb-window .odb-scroll.is-still .odb-nav {
-        display: none;
+#odb-window [data-row]::-webkit-scrollbar-thumb:hover {
+    background: var(--odb-accent);
+}
+/* Firefox */
+@supports not selector(::-webkit-scrollbar) {
+    #odb-window [data-row] {
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in srgb, var(--odb-text) 30%, transparent) transparent;
     }
 }
 
