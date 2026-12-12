@@ -17,7 +17,7 @@ export const GIFT_RULES = [
     'Gift rules. Record a thing only when all of these are true: it is a physical object; it really changed hands in the present scene (given, bought for or by {{user}}, won, found or lent); {{user}} accepted and kept it.',
     'Never record things that are only mentioned, shown, promised, offered but not yet accepted, refused, returned, imagined, dreamed or remembered from the past. Never record food or drink consumed on the spot, or affection such as a hug.',
     'Consider every giver, not only the main character, and every item when several are given. Do not record the same thing twice.',
-    'For each one write <ootd get="NAME" from="WHO" type="TYPE" note="NOTE"/>. NAME is short and in English. TYPE is accessory (jewelry, watch, glasses, hair piece), outfit (clothes) or item (everything else). NOTE is a few words on the look or occasion, adding "borrowed" if lent. No quotation marks inside values.',
+    'For each one write <ootd get="NAME" from="WHO" type="TYPE" note="NOTE" look="LOOK"/>. NAME is short and in English. TYPE is accessory (jewelry, watch, glasses, hair piece), outfit (clothes) or item (everything else). NOTE is a few words on the occasion, adding "borrowed" if lent. LOOK is one or two sentences on what it looks like (colour, material, style, details), using only what the story says. No quotation marks inside values.',
 ].join(' ');
 
 export function buildPrompt(type) {

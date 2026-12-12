@@ -11,6 +11,7 @@ export function readGifts(source) {
         from: text(attr(m[1], 'from'), 60),
         type: attr(m[1], 'type').toLowerCase(),
         note: text(attr(m[1], 'note'), 100),
+        look: text(attr(m[1], 'look'), 500),
     })).filter(g => g.name);
 }
 
@@ -25,8 +26,8 @@ export function offerGifts(gifts) {
         const from = g.from || charName();
         if (!window.confirm(`Keep "${g.name}" from ${from}?`)) continue;
         list.push(outfit
-            ? { id: uid(), name: g.name, desc: g.note, from }
-            : { id: uid(), name: g.name, desc: g.note, qty: 1, from, carried: g.type !== 'accessory', accessory: g.type === 'accessory' });
+            ? { id: uid(), name: g.name, desc: g.look || g.note, from }
+            : { id: uid(), name: g.name, desc: g.look || g.note, qty: 1, from, carried: g.type !== 'accessory', accessory: g.type === 'accessory' });
         addHistory('receive', g.name, from, g.note);
         added++;
     }
