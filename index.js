@@ -1,3 +1,4 @@
+// LOAD ORDER 1/4: entry point
 // OOTD & Bag - entry point
 
 import * as ST from '../../../../script.js';

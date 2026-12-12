@@ -1,11 +1,14 @@
+// LOAD ORDER 4/4: interface
 // OOTD & Bag - the window (outfits, bag, history) and the button beside the chat box
 
-import { ID, data, save, wear, uid, charName, charKey, cleanName, text, addHistory, settings, replaceData, normalize } from './store.js';
+import { ID, data, save, wear, uid, charName, charKey, cleanName, text, addHistory, settings, replaceData, normalize, presets, applyPreset } from './store.js';
 import { inject } from './prompt.js';
 
+/* ===== 1. CONSTANTS AND STATE ===== */
 const CATEGORIES = ['Home', 'Date', 'Work', 'Party', 'Sleepwear', 'Other'];
-const view = { tab: 'quick', category: '', query: '', edit: null };
+const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set() };
 
+/* ===== 2. HELPERS ===== */
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = (m, type = 'success') => window.toastr?.[type](m, '', { escapeHtml: true });
 const root = () => document.getElementById('odb-window');
@@ -24,7 +27,41 @@ const tile = (icon, image) => image
 const pill = (label, cls = '') => label ? `<span class="odb-pill ${cls}">${esc(label)}</span>` : '';
 const empty = (icon, label) => `<div class="odb-empty"><i class="fa-solid ${icon}"></i><p>${label}</p></div>`;
 
+// Put text into the chat box, exactly as written. The person edits and sends it.
+function toChat(message) {
+    const box = document.getElementById('send_textarea');
+    if (!box) return;
+    box.value = box.value.trim() ? `${box.value.trimEnd()} ${message}` : message;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+// Shrink the picture so the settings file stays small.
+async function readImage(file) {
+    const img = await createImageBitmap(file);
+    const scale = Math.min(1, 320 / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+/* ===== 3. TEMPLATES ===== */
+const wornName = (d) => d.outfits.find(o => o.id === d.worn)?.name || '';
+
+// Cards start folded, sections start open; tapping the arrow flips either one.
+const foldButton = (key, open) => iconButton('fold', open ? 'Collapse' : 'Expand', open ? 'fa-chevron-up' : 'fa-chevron-down', key);
+const section = (key, label, inner) => {
+    const open = !view.flipped.has(key);
+    return `<section class="odb-sec"><button type="button" class="odb-fold" data-act="fold" data-id="${key}" aria-expanded="${open}">
+        <span>${label}</span><i class="fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'}"></i></button>${open ? inner : ''}</section>`;
+};
+
 function outfitCard(o, worn) {
+    const open = view.flipped.has(o.id);
     return `<article class="odb-card${worn ? ' is-on' : ''}">
         <div class="odb-row">
             ${tile('fa-shirt', o.image)}
@@ -32,19 +69,21 @@ function outfitCard(o, worn) {
                 <b>${esc(o.name)}</b>
                 <div class="odb-pills">${worn ? pill('Wearing', 'is-accent') : ''}${pill(o.category)}</div>
             </div>
-            ${iconButton('pin', o.pinned ? 'Unpin' : 'Pin', 'fa-thumbtack', o.id, o.pinned ? 'is-pinned' : 'is-faded')}
+            ${foldButton(o.id, open)}
         </div>
-        ${o.desc ? `<p class="odb-desc">${esc(o.desc)}</p>` : ''}
+        ${open ? `${o.desc ? `<p class="odb-desc">${esc(o.desc)}</p>` : ''}
         <div class="odb-foot">
             ${button('wear', worn ? 'Take off' : 'Wear', worn ? 'fa-xmark' : 'fa-check', o.id, worn ? 'is-grow' : 'is-main is-grow')}
+            ${iconButton('pin', o.pinned ? 'Unpin' : 'Pin', 'fa-thumbtack', o.id, o.pinned ? 'is-pinned' : '')}
             ${iconButton('edit', 'Edit', 'fa-pen', o.id)}
             ${iconButton('copy', 'Copy', 'fa-copy', o.id)}
             ${iconButton('delete', 'Delete', 'fa-trash', o.id, 'is-danger')}
-        </div>
+        </div>` : ''}
     </article>`;
 }
 
 function itemCard(i) {
+    const open = view.flipped.has(i.id);
     const gift = i.from ? `From ${i.from}${i.occasion ? ' · ' + i.occasion : ''}` : '';
     return `<article class="odb-card${i.carried ? ' is-on' : ''}">
         <div class="odb-row">
@@ -54,14 +93,15 @@ function itemCard(i) {
                 <div class="odb-pills">${pill('x' + i.qty, i.qty ? '' : 'is-out')}${pill(gift)}</div>
             </div>
             <label class="odb-switch"><input type="checkbox" data-act="carry" data-id="${i.id}" ${i.carried ? 'checked' : ''}><span>Carry</span></label>
+            ${foldButton(i.id, open)}
         </div>
-        ${i.desc ? `<p class="odb-desc">${esc(i.desc)}</p>` : ''}
+        ${open ? `${i.desc ? `<p class="odb-desc">${esc(i.desc)}</p>` : ''}
         <div class="odb-foot">
             ${button('use', 'Use', 'fa-hand', i.id, 'is-main is-grow')}
             ${button('give', 'Give', 'fa-gift', i.id)}
             ${iconButton('edit', 'Edit', 'fa-pen', i.id)}
             ${iconButton('delete', 'Delete', 'fa-trash', i.id, 'is-danger')}
-        </div>
+        </div>` : ''}
     </article>`;
 }
 
@@ -78,16 +118,20 @@ function visibleOutfits(d) {
 
 function listHtml(d) {
     if (view.tab === 'history') {
-        return d.history.map(h => `<article class="odb-card odb-log">
+        const entry = (h) => `<article class="odb-card odb-log">
             <span class="odb-thumb"><i class="fa-solid ${h.type === 'give' ? 'fa-arrow-up' : 'fa-arrow-down'}"></i></span>
             <div class="odb-info"><b>${h.type === 'give' ? 'Gave' : 'Received'} ${esc(h.item)}</b>
-            <small>${esc([(h.type === 'give' ? 'To ' : 'From ') + h.who, h.note, h.date].filter(Boolean).join(' · '))}</small></div></article>`).join('')
-            || empty('fa-clock-rotate-left', 'No history yet');
+            <small>${esc([(h.type === 'give' ? 'To ' : 'From ') + h.who, h.note, h.date].filter(Boolean).join(' · '))}</small></div></article>`;
+        const group = (type, label) => {
+            const rows = d.history.filter(h => h.type === type);
+            return rows.length ? section(type, `${label} (${rows.length})`, rows.map(entry).join('')) : '';
+        };
+        return group('receive', 'Received') + group('give', 'Gave') || empty('fa-clock-rotate-left', 'Your style diary is empty');
     }
     const list = view.tab === 'outfits' ? visibleOutfits(d).map(o => outfitCard(o, o.id === d.worn)) : d.items.filter(matches).map(itemCard);
     if (list.length) return list.join('');
     if (view.query || view.category) return empty('fa-magnifying-glass', 'No matches');
-    return view.tab === 'outfits' ? empty('fa-shirt', 'No outfits yet. Tap Add outfit to start.') : empty('fa-bag-shopping', 'Your bag is empty.');
+    return view.tab === 'outfits' ? empty('fa-shirt', 'Your closet is empty. Tap Add look.') : empty('fa-bag-shopping', 'Your bag is empty.');
 }
 
 function field(name, label, value, type = 'text') {
@@ -120,13 +164,19 @@ function formHtml() {
         ${button('cancel', 'Cancel', 'fa-xmark')}</div></form>`;
 }
 
+/* ===== 4. SCREENS ===== */
 // One tap on a tile wears it and closes the window.
 function renderQuick(d, body) {
     const tileButton = (id, label, icon, image) => `<button type="button" class="odb-quick${d.worn === id ? ' is-on' : ''}" data-quick="${id}" aria-pressed="${d.worn === id}">
         ${tile(icon, image)}<span>${esc(label)}</span></button>`;
-    body.innerHTML = d.outfits.length
-        ? `<div class="odb-grid">${[...d.outfits].sort((a, b) => b.pinned - a.pinned).map(o => tileButton(o.id, o.name, 'fa-shirt', o.image)).join('')}${tileButton('', 'Take off', 'fa-ban', '')}</div>`
-        : empty('fa-shirt', 'No outfits yet. Add one in the Outfits tab.');
+    const looks = presets().map(p => `<span class="odb-preset">
+        <button type="button" class="odb-chip" data-act="usePreset" data-id="${p.id}">${esc(p.name)}</button>
+        <button type="button" class="odb-chip" data-act="dropPreset" data-id="${p.id}" aria-label="Remove look"><i class="fa-solid fa-xmark"></i></button></span>`).join('');
+    const top = `<div class="odb-foot">${button('savePreset', 'Save this look', 'fa-bookmark', '', 'is-main is-grow')}</div>
+        ${looks ? section('looks', 'My Looks', `<div class="odb-presets">${looks}</div>`) : ''}`;
+    body.innerHTML = top + (d.outfits.length
+        ? section('fits', 'Outfits', `<div class="odb-grid">${[...d.outfits].sort((a, b) => b.pinned - a.pinned).map(o => tileButton(o.id, o.name, 'fa-shirt', o.image)).join('')}${tileButton('', 'Undress', 'fa-ban', '')}</div>`)
+        : empty('fa-shirt', 'No looks yet. Add one in your Closet.'));
 }
 
 export function render() {
@@ -135,10 +185,10 @@ export function render() {
     const d = data();
     const body = el.querySelector('.odb-body');
     const tab = (key, label, icon) => `<button type="button" class="odb-tab${view.tab === key ? ' is-on' : ''}" data-tab="${key}" aria-pressed="${view.tab === key}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
-    el.querySelector('.odb-tabs').innerHTML = tab('quick', 'Quick', 'fa-bolt') + tab('outfits', 'Outfits', 'fa-shirt') + tab('items', 'Bag', 'fa-bag-shopping') + tab('history', 'History', 'fa-clock-rotate-left');
+    el.querySelector('.odb-tabs').innerHTML = tab('quick', 'Quick Fit', 'fa-bolt') + tab('outfits', 'Closet', 'fa-shirt') + tab('items', 'Bag', 'fa-bag-shopping') + tab('history', 'Diary', 'fa-clock-rotate-left');
     const worn = d.outfits.find(o => o.id === d.worn);
     const carried = d.items.filter(i => i.carried && i.qty > 0).length;
-    el.querySelector('.odb-now').textContent = `${worn ? 'Wearing ' + worn.name : 'No outfit on'} · ${carried} carried`;
+    el.querySelector('.odb-now').textContent = `${worn ? 'Wearing ' + worn.name : 'No look on'} · ${carried} in bag`;
 
     if (view.edit) { body.innerHTML = formHtml(); return; }
     if (view.tab === 'quick') { renderQuick(d, body); return; }
@@ -147,37 +197,16 @@ export function render() {
     if (view.tab === 'outfits') {
         const cats = [...new Set(d.outfits.map(o => o.category).filter(Boolean))];
         if (view.category && !cats.includes(view.category)) view.category = '';
-        tools = `<div class="odb-foot">${button('add', 'Add outfit', 'fa-plus', '', 'is-main is-grow')}${button('random', 'Random', 'fa-shuffle')}</div>
+        tools = `<div class="odb-foot">${button('add', 'Add look', 'fa-plus', '', 'is-main is-grow')}${button('random', 'Shuffle', 'fa-shuffle')}</div>
             <div class="odb-chips">${['', ...cats].map(c => `<button type="button" class="odb-chip${view.category === c ? ' is-on' : ''}" data-cat="${esc(c)}">${esc(c || 'All')}</button>`).join('')}</div>`;
     } else if (view.tab === 'items') {
-        tools = `<div class="odb-foot">${button('add', 'Add item', 'fa-plus', '', 'is-main is-grow')}${button('receive', 'Receive', 'fa-gift')}</div>`;
+        tools = `<div class="odb-foot">${button('add', 'Pack item', 'fa-plus', '', 'is-main is-grow')}${button('receive', 'Got a gift', 'fa-gift')}</div>`;
     }
     const search = view.tab === 'history' ? '' : `<input type="search" autocomplete="off" name="odb-search" class="text_pole odb-search" placeholder="Search" value="${esc(view.query)}">`;
     body.innerHTML = `${tools}${search}<div class="odb-list">${listHtml(d)}</div>`;
 }
 
-// Put text into the chat box, exactly as written. The person edits and sends it.
-function toChat(message) {
-    const box = document.getElementById('send_textarea');
-    if (!box) return;
-    box.value = box.value.trim() ? `${box.value.trimEnd()} ${message}` : message;
-    box.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-// Shrink the picture so the settings file stays small.
-async function readImage(file) {
-    const img = await createImageBitmap(file);
-    const scale = Math.min(1, 320 / Math.max(img.width, img.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
-    const g = canvas.getContext('2d');
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    g.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.8);
-}
-
+/* ===== 5. ACTIONS ===== */
 async function submit(form) {
     const { kind, value, owner } = view.edit;
     const f = new FormData(form);
@@ -217,6 +246,36 @@ function act(name, id) {
     const x = list.find(v => v.id === id);
     const edit = (kind, value) => { view.edit = { kind, value, owner: charKey() }; render(); };
 
+    if (name === 'fold') {
+        if (!view.flipped.delete(id)) view.flipped.add(id);
+        return render();
+    }
+    if (name === 'savePreset') {
+        const worn = d.outfits.find(o => o.id === d.worn) || null;
+        const carried = d.items.filter(i => i.carried);
+        if (!worn && !carried.length) return toast('Wear a look or pack something first', 'info');
+        const title = cleanName(window.prompt('Name this look', worn?.name || 'My look'));
+        if (!title) return;
+        const entry = structuredClone({ id: uid(), name: title, outfit: worn, items: carried });
+        const all = presets();
+        const at = all.findIndex(p => p.name.toLowerCase() === title.toLowerCase());
+        if (at < 0) all.push(entry); else all[at] = entry; // same name = overwrite
+        toast(`Saved "${title}" to My Looks`);
+        return commit();
+    }
+    if (name === 'usePreset' || name === 'dropPreset') {
+        const p = presets().find(v => v.id === id);
+        if (!p) return;
+        if (name === 'dropPreset') {
+            if (!window.confirm(`Remove "${p.name}" from My Looks?`)) return;
+            presets().splice(presets().indexOf(p), 1);
+            return commit();
+        }
+        applyPreset(p, d);
+        inject();
+        close();
+        return toast(`Now styled: ${p.name}`);
+    }
     if (name === 'add') return edit(isOutfit ? 'outfit' : 'item', isOutfit ? {} : { carried: true });
     if (name === 'receive') return edit('gift', { carried: true, from: charName() });
     if (name === 'cancel') { view.edit = null; return render(); }
@@ -260,6 +319,7 @@ function act(name, id) {
     commit();
 }
 
+/* ===== 6. WINDOW ===== */
 function build() {
     if (root()) return root();
     const el = document.createElement('div');
@@ -328,6 +388,7 @@ export function reset() {
     if (charKey() === 'none') close(); else render();
 }
 
+/* ===== 7. BACKUP ===== */
 function exportData() {
     const blob = new Blob([JSON.stringify({ type: ID, data: data() }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -351,6 +412,7 @@ async function importData(file) {
     }
 }
 
+/* ===== 8. SILLYTAVERN MOUNT ===== */
 export function setupPanel(tries = 0) {
     const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
     if (!host) { if (tries < 20) setTimeout(() => setupPanel(tries + 1), 300); return; }
@@ -360,12 +422,12 @@ export function setupPanel(tries = 0) {
     host.insertAdjacentHTML('beforeend', `<div id="odb-panel"><div class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header"><b>OOTD &amp; Bag</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
         <div class="inline-drawer-content">
-            <div class="odb-opts">
+            <details class="odb-more"><summary>Options</summary><div class="odb-opts">
                 ${toggle('enabled', 'Enable')}
                 ${toggle('send', 'Share outfit and carried items')}
                 ${toggle('notice', 'Characters react to new outfits')}
                 ${toggle('autoTag', 'Model can change outfits')}
-            </div>
+            </div></details>
             ${action('open', 'Open wardrobe', 'fa-bag-shopping')}
             <div class="odb-backup">${action('export', 'Back up', 'fa-download')}${action('import', 'Restore', 'fa-upload')}</div>
             <input type="file" accept=".json,application/json" hidden>

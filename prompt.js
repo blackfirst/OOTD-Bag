@@ -1,3 +1,4 @@
+// LOAD ORDER 3/4: prompt
 // OOTD & Bag - what the model is told, and the <ootd wear="..."/> tag
 
 import { setExtensionPrompt, extension_prompt_types, extension_prompt_roles } from '../../../../script.js';

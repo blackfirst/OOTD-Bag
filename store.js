@@ -1,3 +1,4 @@
+// LOAD ORDER 2/4: data
 // OOTD & Bag - data, stored per character
 
 import { saveSettingsDebounced } from '../../../../script.js';
@@ -73,6 +74,30 @@ export function data() {
 
 export function replaceData(raw) {
     settings().chars[charKey()] = normalize(raw);
+    save();
+}
+
+// Saved looks are shared by every character; wardrobes stay separate.
+export function presets() {
+    const s = settings();
+    if (!Array.isArray(s.presets)) s.presets = [];
+    return s.presets;
+}
+
+// Copies anything this character does not own yet, then wears and packs the look.
+export function applyPreset(p, d = data()) {
+    const saved = normalize(structuredClone({ outfits: p.outfit ? [p.outfit] : [], items: p.items || [] }));
+    const find = (list, x) => list.find(y => y.name.toLowerCase() === x.name.toLowerCase() && y.desc === x.desc);
+    const add = (list, x) => {
+        const base = x.name;
+        for (let n = 2; list.some(y => y.name.toLowerCase() === x.name.toLowerCase()); n++) x.name = `${base} ${n}`;
+        list.push({ ...x, id: uid() });
+        return list[list.length - 1];
+    };
+    d.items.forEach(i => { i.carried = false; });
+    for (const x of saved.items) (find(d.items, x) || add(d.items, x)).carried = true;
+    const o = saved.outfits[0];
+    wear(o ? (find(d.outfits, o) || add(d.outfits, o)).id : '');
     save();
 }
 
