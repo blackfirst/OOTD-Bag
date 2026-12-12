@@ -28,7 +28,7 @@ export function buildPrompt(type) {
     if (s.send) {
         const o = wornOutfit(d);
         if (o && !d.bare) lines.push(`[{{user}} is wearing: ${o.name}${o.desc || o.from ? ' (' + [o.desc, o.from && `gift from ${o.from}`].filter(Boolean).join('; ') + ')' : ''}]`);
-        if (d.bare) lines.push('[{{user}} is wearing nothing]');
+        if (d.bare) lines.push('[{{user}} is nude]');
         const under = d.bare ? [] : d.items.filter(i => i.underwear && i.carried && i.qty > 0)
             .map(i => i.name + ([i.desc, i.from && `gift from ${i.from}`].filter(Boolean).length ? ` (${[i.desc, i.from && `gift from ${i.from}`].filter(Boolean).join('; ')})` : ''));
         if (under.length) lines.push(`[{{user}}'s underwear: ${under.join(', ')}]`);

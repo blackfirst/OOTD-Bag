@@ -230,7 +230,7 @@ function renderQuick(d, body) {
         ${looks ? section('looks', 'My Looks', `<div class="odb-presets">${looks}</div>`) : ''}`;
     const outfits = [...d.outfits].sort((a, b) => b.pinned - a.pinned).map(o => tileButton('data-quick', o.id, o.name, 'fa-shirt', o.image, d.worn === o.id)).join('');
     const off = tileButton('data-quick', '', 'Outfit off', 'fa-ban', '', !d.worn && !d.bare);
-    const nothing = tileButton('data-nothing', '1', 'Wear nothing', 'fa-circle-minus', '', d.bare);
+    const nothing = tileButton('data-nothing', '1', 'Nude', 'fa-circle-minus', '', d.bare);
     const under = d.items.filter(i => i.underwear).map(i => tileButton('data-underwear', i.id, i.name, 'fa-layer-group', '', i.carried)).join('');
     body.innerHTML = top
         + (d.outfits.length ? '' : empty('fa-shirt', 'No looks yet. Add one in your Closet.'))
@@ -247,7 +247,7 @@ export function render() {
     el.querySelector('.odb-tabs').innerHTML = tab('quick', 'Quick Fit', 'fa-bolt') + tab('outfits', 'Closet', 'fa-shirt') + tab('items', 'Bag', 'fa-bag-shopping') + tab('history', 'Diary', 'fa-clock-rotate-left');
     const worn = d.outfits.find(o => o.id === d.worn);
     const carried = d.items.filter(i => !i.accessory && !i.underwear && i.carried && i.qty > 0).length;
-    el.querySelector('.odb-now').textContent = `${worn ? 'Wearing ' + worn.name : d.bare ? 'Wearing nothing' : 'No look on'} · ${carried} in bag`;
+    el.querySelector('.odb-now').textContent = `${worn ? 'Wearing ' + worn.name : d.bare ? 'Nude' : 'No look on'} · ${carried} in bag`;
 
     if (view.edit) { body.innerHTML = formHtml(); return; }
     if (view.tab === 'quick') { renderQuick(d, body); return; }
@@ -468,7 +468,7 @@ function build() {
         if (e.target.closest('[data-nothing]')) {
             wearNothing();
             inject();
-            toast('Wearing nothing');
+            toast('Now nude');
             return close();
         }
         const under = e.target.closest('[data-underwear]');

@@ -82,7 +82,7 @@ export function normalize(raw) {
         date: text(h.date, 20),
     }));
     if (!d.outfits.some(o => o.id === d.worn)) d.worn = '';
-    // "Wearing nothing" only holds while no outfit and no underwear is on.
+    // "Nude" only holds while no outfit and no underwear is on.
     d.bare = !!d.bare && !d.worn && !d.items.some(i => i.underwear && i.carried);
     if (!d.notice || typeof d.notice !== 'object') d.notice = null;
     return d;
