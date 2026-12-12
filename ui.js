@@ -22,9 +22,7 @@ const button = (act, label, icon, id = '', cls = '') =>
 // Icon-only button; the label stays available to screen readers and on hover.
 const iconButton = (act, label, icon, id = '', cls = '') =>
     `<button type="button" class="odb-btn odb-icon ${cls}" data-act="${act}" data-id="${esc(id)}" title="${label}" aria-label="${label}"><i class="fa-solid ${icon}"></i></button>`;
-const tile = (icon, image) => image
-    ? `<img class="odb-thumb" src="${esc(image)}" alt="">`
-    : `<span class="odb-thumb"><i class="fa-solid ${icon}"></i></span>`;
+const tile = (icon) => `<span class="odb-thumb"><i class="fa-solid ${icon}"></i></span>`;
 const pill = (label, cls = '') => label ? `<span class="odb-pill ${cls}">${esc(label)}</span>` : '';
 const empty = (icon, label) => `<div class="odb-empty"><i class="fa-solid ${icon}"></i><p>${label}</p></div>`;
 
@@ -34,20 +32,6 @@ function toChat(message) {
     if (!box) return;
     box.value = box.value.trim() ? `${box.value.trimEnd()} ${message}` : message;
     box.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-// Shrink the picture so the settings file stays small.
-async function readImage(file) {
-    const img = await createImageBitmap(file);
-    const scale = Math.min(1, 320 / Math.max(img.width, img.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
-    const g = canvas.getContext('2d');
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    g.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.8);
 }
 
 /* ===== 3. TEMPLATES ===== */
@@ -65,7 +49,7 @@ function outfitCard(o, worn) {
     const open = view.flipped.has(o.id);
     return `<article class="odb-card${worn ? ' is-on' : ''}">
         <div class="odb-row">
-            ${tile('fa-shirt', o.image)}
+            ${tile('fa-shirt')}
             <div class="odb-info">
                 <b>${esc(o.name)}</b>
                 <div class="odb-pills">${worn ? pill('Wearing', 'is-accent') : ''}${pill(o.category)}${o.from ? pill('From ' + o.from) : ''}</div>
@@ -88,7 +72,7 @@ function itemCard(i) {
     const gift = i.from ? `From ${i.from}${i.occasion ? ' · ' + i.occasion : ''}` : '';
     return `<article class="odb-card${i.carried ? ' is-on' : ''}">
         <div class="odb-row">
-            ${tile(i.from ? 'fa-gift' : 'fa-cube', '')}
+            ${tile(i.from ? 'fa-gift' : 'fa-cube')}
             <div class="odb-info">
                 <b>${esc(i.name)}</b>
                 <div class="odb-pills">${pill('x' + i.qty, i.qty ? '' : 'is-out')}${i.maxDur ? pill(`${condition(i)} ${i.dur}/${i.maxDur}`, i.dur ? '' : 'is-out') : ''}${pill(gift)}</div>
@@ -122,7 +106,7 @@ function accessoryCard(i) {
     const open = view.flipped.has(i.id);
     return `<article class="odb-card${i.carried ? ' is-on' : ''}">
         <div class="odb-row">
-            ${tile(i.from ? 'fa-gift' : i.underwear ? 'fa-layer-group' : 'fa-gem', '')}
+            ${tile(i.from ? 'fa-gift' : i.underwear ? 'fa-layer-group' : 'fa-gem')}
             <div class="odb-info"><b>${esc(i.name)}</b>
                 <div class="odb-pills">${i.carried ? pill('Wearing', 'is-accent') : ''}${pill(i.from ? 'From ' + i.from : '')}</div></div>
             ${foldButton(i.id, open)}
@@ -199,9 +183,7 @@ function formHtml() {
             + field('desc', 'Full outfit description', v.desc, 'area')
             + `<label>Category<input class="text_pole" autocomplete="off" name="category" list="odb-cats" value="${esc(v.category)}"></label>
                <datalist id="odb-cats">${CATEGORIES.map(c => `<option value="${c}">`).join('')}</datalist>
-               ${field('from', 'Given by (leave empty if not a gift)', v.from)}${field('occasion', 'Occasion', v.occasion)}
-               <label>Picture (optional)<input type="file" name="file" accept="image/*"></label>`
-            + (v.image ? `<img class="odb-thumb" src="${esc(v.image)}" alt="">${check('dropImage', 'Remove picture')}` : '');
+               ${field('from', 'Given by (leave empty if not a gift)', v.from)}${field('occasion', 'Occasion', v.occasion)}`;
     } else {
         body = field('odbTitle', 'Item name', v.name)
             + field('desc', 'Description', v.desc, 'area')
@@ -221,17 +203,17 @@ function formHtml() {
 /* ===== 4. SCREENS ===== */
 // One tap on a tile wears it and closes the window.
 function renderQuick(d, body) {
-    const tileButton = (attr, id, label, icon, image, on) => `<button type="button" class="odb-quick${on ? ' is-on' : ''}" ${attr}="${id}" aria-pressed="${!!on}">
-        ${tile(icon, image)}<span>${esc(label)}</span></button>`;
+    const tileButton = (attr, id, label, icon, on) => `<button type="button" class="odb-quick${on ? ' is-on' : ''}" ${attr}="${id}" aria-pressed="${!!on}">
+        ${tile(icon)}<span>${esc(label)}</span></button>`;
     const looks = presets().map(p => `<span class="odb-preset">
         <button type="button" class="odb-chip" data-act="usePreset" data-id="${p.id}">${esc(p.name)}</button>
         <button type="button" class="odb-chip" data-act="dropPreset" data-id="${p.id}" aria-label="Remove look"><i class="fa-solid fa-xmark"></i></button></span>`).join('');
     const top = `<div class="odb-foot">${button('savePreset', 'Save this look', 'fa-bookmark', '', 'is-main is-grow')}</div>
         ${looks ? section('looks', 'My Looks', `<div class="odb-presets">${looks}</div>`) : ''}`;
-    const outfits = [...d.outfits].sort((a, b) => b.pinned - a.pinned).map(o => tileButton('data-quick', o.id, o.name, 'fa-shirt', o.image, d.worn === o.id)).join('');
-    const off = tileButton('data-quick', '', 'Outfit off', 'fa-ban', '', !d.worn && !d.bare);
-    const nothing = tileButton('data-nothing', '1', 'Nude', 'fa-circle-minus', '', d.bare);
-    const under = d.items.filter(i => i.underwear).map(i => tileButton('data-underwear', i.id, i.name, 'fa-layer-group', '', i.carried)).join('');
+    const outfits = [...d.outfits].sort((a, b) => b.pinned - a.pinned).map(o => tileButton('data-quick', o.id, o.name, 'fa-shirt', d.worn === o.id)).join('');
+    const off = tileButton('data-quick', '', 'Outfit off', 'fa-ban', !d.worn && !d.bare);
+    const nothing = tileButton('data-nothing', '1', 'Nude', 'fa-circle-minus', d.bare);
+    const under = d.items.filter(i => i.underwear).map(i => tileButton('data-underwear', i.id, i.name, 'fa-layer-group', i.carried)).join('');
     body.innerHTML = top
         + (d.outfits.length ? '' : empty('fa-shirt', 'No looks yet. Add one in your Closet.'))
         + section('fits', 'Outfits', `<div class="odb-grid">${outfits}${off}${nothing}</div>`)
@@ -268,7 +250,7 @@ export function render() {
 }
 
 /* ===== 5. ACTIONS ===== */
-async function submit(form) {
+function submit(form) {
     const { kind, value, owner } = view.edit;
     const f = new FormData(form);
     const name = cleanName(f.get('odbTitle'));
@@ -278,12 +260,7 @@ async function submit(form) {
     let entry;
     if (kind === 'outfit') {
         if (d.outfits.some(o => o.id !== value.id && o.name.toLowerCase() === name.toLowerCase())) return toast('An outfit with this name already exists', 'info');
-        let image = f.get('dropImage') ? '' : value.image || '';
-        const file = f.get('file');
-        if (file?.size) {
-            try { image = await readImage(file); } catch { return toast('Could not open this picture', 'error'); }
-        }
-        entry = { ...value, id: value.id || uid(), name, desc: text(f.get('desc'), 1500), category: text(f.get('category'), 30), image, from: text(f.get('from'), 60), occasion: text(f.get('occasion'), 100) };
+        entry = { ...value, id: value.id || uid(), name, desc: text(f.get('desc'), 1500), category: text(f.get('category'), 30), from: text(f.get('from'), 60), occasion: text(f.get('occasion'), 100) };
     } else {
         entry = {
             ...value, id: value.id || uid(), name, desc: text(f.get('desc')), qty: f.get('qty'),
@@ -292,7 +269,7 @@ async function submit(form) {
         };
         Object.assign(entry, { from: text(f.get('from'), 60), occasion: text(f.get('occasion'), 100) });
     }
-    if (charKey() !== owner) return; // the chat changed while the picture was loading
+    if (charKey() !== owner) return; // the chat changed while the form was open
     const list = kind === 'outfit' ? data().outfits : data().items;
     const at = list.findIndex(x => x.id === entry.id);
     if (at < 0) list.push(entry); else list[at] = entry;

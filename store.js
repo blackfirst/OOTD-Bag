@@ -52,7 +52,6 @@ export function normalize(raw) {
         name: cleanName(o.name) || 'Unnamed outfit',
         desc: text(o.desc, 1500),
         category: text(o.category, 30),
-        image: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(o.image) ? o.image : '',
         pinned: !!o.pinned,
         from: text(o.from, 60),
         occasion: text(o.occasion, 100),

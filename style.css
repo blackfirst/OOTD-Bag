@@ -89,7 +89,7 @@
 }
 #odb-window .odb-card.is-on { border-color: color-mix(in srgb, var(--odb-accent) 55%, transparent); background: var(--odb-tint); }
 #odb-window .odb-row { display: flex; align-items: center; gap: 12px; }
-#odb-window .odb-thumb { width: 52px; height: 52px; object-fit: cover; font-size: 1.25em; }
+#odb-window .odb-thumb { width: 52px; height: 52px; font-size: 1.25em; }
 #odb-window .odb-info { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; text-align: left; }
 #odb-window .odb-info b { font-size: 1.05em; overflow-wrap: anywhere; }
 #odb-window .odb-pills { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -130,7 +130,6 @@
 #odb-window select.text_pole { appearance: auto; color-scheme: inherit; }
 #odb-window .text_pole:focus { border-color: var(--odb-accent); }
 #odb-window .odb-savebar { position: sticky; bottom: -16px; padding: 10px 0; background: var(--odb-base); }
-#odb-window .odb-form .odb-thumb { width: 96px; height: 96px; }
 
 /* quick change */
 #odb-window .odb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
