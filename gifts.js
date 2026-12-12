@@ -25,7 +25,7 @@ export function offerGifts(gifts) {
         const from = g.from || charName();
         if (!window.confirm(`Keep "${g.name}" from ${from}?`)) continue;
         list.push(outfit
-            ? { id: uid(), name: g.name, desc: g.note }
+            ? { id: uid(), name: g.name, desc: g.note, from }
             : { id: uid(), name: g.name, desc: g.note, qty: 1, from, carried: g.type !== 'accessory', accessory: g.type === 'accessory' });
         addHistory('receive', g.name, from, g.note);
         added++;

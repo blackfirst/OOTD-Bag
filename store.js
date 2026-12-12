@@ -52,6 +52,8 @@ export function normalize(raw) {
         category: text(o.category, 30),
         image: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(o.image) ? o.image : '',
         pinned: !!o.pinned,
+        from: text(o.from, 60),
+        occasion: text(o.occasion, 100),
     }));
     d.items = list(d.items).map(i => ({
         id: /^[a-z0-9]+$/.test(i.id) ? i.id : uid(),

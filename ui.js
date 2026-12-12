@@ -68,7 +68,7 @@ function outfitCard(o, worn) {
             ${tile('fa-shirt', o.image)}
             <div class="odb-info">
                 <b>${esc(o.name)}</b>
-                <div class="odb-pills">${worn ? pill('Wearing', 'is-accent') : ''}${pill(o.category)}</div>
+                <div class="odb-pills">${worn ? pill('Wearing', 'is-accent') : ''}${pill(o.category)}${o.from ? pill('From ' + o.from) : ''}</div>
             </div>
             ${foldButton(o.id, open)}
         </div>
@@ -176,6 +176,7 @@ function formHtml() {
             + field('desc', 'Full outfit description', v.desc, 'area')
             + `<label>Category<input class="text_pole" autocomplete="off" name="category" list="odb-cats" value="${esc(v.category)}"></label>
                <datalist id="odb-cats">${CATEGORIES.map(c => `<option value="${c}">`).join('')}</datalist>
+               ${field('from', 'Given by (leave empty if not a gift)', v.from)}${field('occasion', 'Occasion', v.occasion)}
                <label>Picture (optional)<input type="file" name="file" accept="image/*"></label>`
             + (v.image ? `<img class="odb-thumb" src="${esc(v.image)}" alt="">${check('dropImage', 'Remove picture')}` : '');
     } else {
@@ -250,7 +251,7 @@ async function submit(form) {
         if (file?.size) {
             try { image = await readImage(file); } catch { return toast('Could not open this picture', 'error'); }
         }
-        entry = { ...value, id: value.id || uid(), name, desc: text(f.get('desc'), 1500), category: text(f.get('category'), 30), image };
+        entry = { ...value, id: value.id || uid(), name, desc: text(f.get('desc'), 1500), category: text(f.get('category'), 30), image, from: text(f.get('from'), 60), occasion: text(f.get('occasion'), 100) };
     } else {
         entry = {
             ...value, id: value.id || uid(), name, desc: text(f.get('desc')), qty: f.get('qty'),

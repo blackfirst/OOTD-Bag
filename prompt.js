@@ -27,7 +27,7 @@ export function buildPrompt(type) {
     const lines = [];
     if (s.send) {
         const o = wornOutfit(d);
-        if (o) lines.push(`[{{user}} is wearing: ${o.name}${o.desc ? ' (' + o.desc + ')' : ''}]`);
+        if (o) lines.push(`[{{user}} is wearing: ${o.name}${o.desc || o.from ? ' (' + [o.desc, o.from && `gift from ${o.from}`].filter(Boolean).join('; ') + ')' : ''}]`);
         const on = d.items.filter(i => i.accessory && i.carried && i.qty > 0)
             .map(i => i.name + ([i.desc, i.from && `gift from ${i.from}`].filter(Boolean).length ? ` (${[i.desc, i.from && `gift from ${i.from}`].filter(Boolean).join('; ')})` : ''));
         if (on.length) lines.push(`[{{user}}'s accessories: ${on.join(', ')}]`);
