@@ -28,7 +28,7 @@ export function offerGifts(gifts) {
         list.push(outfit
             ? { id: uid(), name: g.name, desc: g.look || g.note, from }
             : { id: uid(), name: g.name, desc: g.look || g.note, qty: 1, from, carried: g.type !== 'accessory', accessory: g.type === 'accessory' });
-        addHistory('receive', g.name, from, g.note);
+        addHistory('receive', g.name, from, g.note, g.look);
         added++;
     }
     if (added) { data(); save(); inject(); toast(`${added} new in your collection`); }

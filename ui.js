@@ -148,7 +148,8 @@ function listHtml(d) {
         const entry = (h) => `<article class="odb-card odb-log">
             <span class="odb-thumb"><i class="fa-solid ${h.type === 'give' ? 'fa-arrow-up' : 'fa-arrow-down'}"></i></span>
             <div class="odb-info"><b>${h.type === 'give' ? 'Gave' : 'Received'} ${esc(h.item)}</b>
-            <small>${esc([h.who && (h.type === 'give' ? 'To ' : 'From ') + h.who, h.note, h.date].filter(Boolean).join(' · '))}</small></div>
+            <small>${esc([h.who && (h.type === 'give' ? 'To ' : 'From ') + h.who, h.note, h.date].filter(Boolean).join(' · '))}</small>
+            ${h.look ? `<small class="odb-look">${esc(h.look)}</small>` : ''}</div>
             ${iconButton('editLog', 'Edit entry', 'fa-pen', h.id)}
             ${iconButton('deleteLog', 'Delete entry', 'fa-trash', h.id, 'is-danger')}</article>`;
         const group = (type, label) => {
@@ -178,9 +179,9 @@ function diaryFormHtml(v) {
         + selectField('type', 'Type', v.type, [['receive', 'Received'], ['give', 'Gave']])
         + field('who', 'Person (given by, or given to)', v.who)
         + field('note', 'Note', v.note)
+        + field('look', 'Look (also saved as the item description when added to Bag, Closet or Accessories)', v.look, 'area')
         + field('date', 'Date', v.date)
-        + (v.id ? '' : field('look', 'Look (saved as the item description)', '', 'area')
-            + selectField('target', 'Also add to (received entries only)', v.target || 'item', [
+        + (v.id ? '' : selectField('target', 'Also add to (received entries only)', v.target || 'item', [
             ['item', 'Bag'], ['outfit', 'Closet (outfit)'], ['accessory', 'Accessories'], ['none', 'Diary only'],
         ]));
 }
@@ -288,7 +289,7 @@ async function submit(form) {
     const list = kind === 'outfit' ? data().outfits : data().items;
     const at = list.findIndex(x => x.id === entry.id);
     if (at < 0) list.push(entry); else list[at] = entry;
-    if (kind === 'gift' || (entry.from && !value.from)) addHistory('receive', name, entry.from || charName(), entry.occasion);
+    if (kind === 'gift' || (entry.from && !value.from)) addHistory('receive', name, entry.from || charName(), entry.occasion, entry.desc);
     normalize(data());
     view.edit = null;
     commit();
@@ -303,25 +304,26 @@ function saveLog(value, f, item, owner) {
         item,
         who: text(f.get('who'), 60),
         note: text(f.get('note'), 100),
+        look: text(f.get('look'), 500),
         date: text(f.get('date'), 20) || today(),
     };
     const list = data().history;
     const at = list.findIndex(h => h.id === entry.id);
     if (at < 0) list.unshift(entry); else list[at] = entry;
-    if (at < 0 && entry.type === 'receive') collect(entry, f.get('target'), text(f.get('look'), 500));
+    if (at < 0 && entry.type === 'receive') collect(entry, f.get('target'));
     normalize(data());
     view.edit = null;
     commit();
 }
 
 // Adds the received thing to the Bag, Closet or Accessories. Skips what is already owned.
-function collect(entry, target, look) {
+function collect(entry, target) {
     if (!['item', 'outfit', 'accessory'].includes(target)) return;
     const d = data();
     const outfit = target === 'outfit';
     const list = outfit ? d.outfits : d.items;
     if (list.some(x => x.name.toLowerCase() === entry.item.toLowerCase())) return toast(`"${entry.item}" is already in your collection`, 'info');
-    const base = { id: uid(), name: entry.item, desc: look || entry.note, from: entry.who || charName(), occasion: '' };
+    const base = { id: uid(), name: entry.item, desc: entry.look || entry.note, from: entry.who || charName(), occasion: '' };
     list.push(outfit ? base : { ...base, qty: 1, carried: true, accessory: target === 'accessory' });
     toast(`Added "${entry.item}" to ${{ item: 'your Bag', outfit: 'your Closet', accessory: 'Accessories' }[target]}`);
 }

@@ -77,6 +77,7 @@ export function normalize(raw) {
         item: cleanName(h.item),
         who: text(h.who, 60),
         note: text(h.note, 100),
+        look: text(h.look, 500),
         date: text(h.date, 20),
     }));
     if (!d.outfits.some(o => o.id === d.worn)) d.worn = '';
@@ -132,6 +133,6 @@ export function wear(id, byUser = true) {
     return true;
 }
 
-export function addHistory(type, item, who, note = '') {
-    data().history.unshift({ id: uid(), type, item, who, note, date: today() });
+export function addHistory(type, item, who, note = '', look = '') {
+    data().history.unshift({ id: uid(), type, item, who, note, look, date: today() });
 }

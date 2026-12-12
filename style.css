@@ -99,6 +99,7 @@
 #odb-window .odb-desc { margin: 0; text-align: left; font-size: .92em; opacity: .8; white-space: pre-wrap; overflow-wrap: anywhere; }
 #odb-window .odb-log { flex-direction: row; align-items: center; }
 #odb-window .odb-log small { opacity: .65; }
+#odb-window .odb-log .odb-look { opacity: .85; white-space: pre-wrap; overflow-wrap: anywhere; }
 #odb-window .odb-log .odb-icon { width: 34px; min-height: 34px; }
 #odb-window .odb-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 20px; opacity: .55; text-align: center; }
 #odb-window .odb-empty i { font-size: 2.2em; }
