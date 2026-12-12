@@ -4,7 +4,7 @@ import { ID, data, save, wear, uid, charName, charKey, cleanName, text, addHisto
 import { inject } from './prompt.js';
 
 const CATEGORIES = ['Home', 'Date', 'Work', 'Party', 'Sleepwear', 'Other'];
-const view = { tab: 'outfits', category: '', query: '', edit: null, quick: false };
+const view = { tab: 'quick', category: '', query: '', edit: null };
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = (m, type = 'success') => window.toastr?.[type](m, '', { escapeHtml: true });
@@ -121,13 +121,12 @@ function formHtml() {
 }
 
 // One tap on a tile wears it and closes the window.
-function renderQuick(d, el, body) {
+function renderQuick(d, body) {
     const tileButton = (id, label, icon, image) => `<button type="button" class="odb-quick${d.worn === id ? ' is-on' : ''}" data-quick="${id}" aria-pressed="${d.worn === id}">
         ${tile(icon, image)}<span>${esc(label)}</span></button>`;
-    el.querySelector('.odb-now').textContent = d.outfits.find(o => o.id === d.worn)?.name || 'No outfit on';
     body.innerHTML = d.outfits.length
         ? `<div class="odb-grid">${[...d.outfits].sort((a, b) => b.pinned - a.pinned).map(o => tileButton(o.id, o.name, 'fa-shirt', o.image)).join('')}${tileButton('', 'Take off', 'fa-ban', '')}</div>`
-        : empty('fa-shirt', 'No outfits yet. Add one from the bag button.');
+        : empty('fa-shirt', 'No outfits yet. Add one in the Outfits tab.');
 }
 
 export function render() {
@@ -135,16 +134,14 @@ export function render() {
     const el = root();
     const d = data();
     const body = el.querySelector('.odb-body');
-    el.classList.toggle('is-quick', view.quick);
-    el.querySelector('.odb-title b').textContent = view.quick ? 'Quick change' : 'OOTD & Bag';
-    if (view.quick) return renderQuick(d, el, body);
     const tab = (key, label, icon) => `<button type="button" class="odb-tab${view.tab === key ? ' is-on' : ''}" data-tab="${key}" aria-pressed="${view.tab === key}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
-    el.querySelector('.odb-tabs').innerHTML = tab('outfits', 'Outfits', 'fa-shirt') + tab('items', 'Bag', 'fa-bag-shopping') + tab('history', 'History', 'fa-clock-rotate-left');
+    el.querySelector('.odb-tabs').innerHTML = tab('quick', 'Quick', 'fa-bolt') + tab('outfits', 'Outfits', 'fa-shirt') + tab('items', 'Bag', 'fa-bag-shopping') + tab('history', 'History', 'fa-clock-rotate-left');
     const worn = d.outfits.find(o => o.id === d.worn);
     const carried = d.items.filter(i => i.carried && i.qty > 0).length;
     el.querySelector('.odb-now').textContent = `${worn ? 'Wearing ' + worn.name : 'No outfit on'} · ${carried} carried`;
 
     if (view.edit) { body.innerHTML = formHtml(); return; }
+    if (view.tab === 'quick') { renderQuick(d, body); return; }
 
     let tools = '';
     if (view.tab === 'outfits') {
@@ -305,7 +302,7 @@ function build() {
     return el;
 }
 
-export function open(quick = false) {
+export function open() {
     if (!settings().enabled) return toast('OOTD & Bag is turned off', 'info');
     if (charKey() === 'none') return toast('Open a character chat first', 'info');
     const el = build();
@@ -314,7 +311,7 @@ export function open(quick = false) {
     el.dataset.tone = rgb.length > 2 && 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 128 ? 'light' : 'dark';
     try { el.showPopover?.(); } catch { /* a plain fixed overlay still works */ }
     view.edit = null;
-    view.quick = quick;
+    Object.assign(view, { tab: 'quick', query: '', category: '' });
     render();
 }
 
@@ -370,7 +367,6 @@ export function setupPanel(tries = 0) {
                 ${toggle('autoTag', 'Model can change outfits')}
             </div>
             ${action('open', 'Open wardrobe', 'fa-bag-shopping')}
-            ${action('quick', 'Quick change', 'fa-shirt')}
             <div class="odb-backup">${action('export', 'Back up', 'fa-download')}${action('import', 'Restore', 'fa-upload')}</div>
             <input type="file" accept=".json,application/json" hidden>
         </div></div></div>`);
@@ -389,51 +385,30 @@ export function setupPanel(tries = 0) {
         const what = e.target.closest('[data-panel]')?.dataset.panel;
         if (!what) return;
         e.stopPropagation();
-        if (what === 'open') return open(false);
-        if (what === 'quick') return open(true);
+        if (what === 'open') return open();
         if (charKey() === 'none') return toast('Open a character chat first', 'info');
         if (what === 'export') exportData(); else file.click();
     });
 }
 
 export function placeButton(tries = 0) {
-    const wand = document.getElementById('extensionsMenuButton');
-    const host = wand?.parentElement || document.getElementById('leftSendForm');
-    if (!host) { if (tries < 40) setTimeout(() => placeButton(tries + 1), 500); return; }
-    for (const [id, icon, label, quick] of [['odb-button', 'fa-bag-shopping', 'OOTD & Bag', false], ['odb-quick-button', 'fa-shirt', 'Quick change', true]]) {
-        let b = document.getElementById(id);
-        if (!b) {
-            b = document.createElement('div');
-            b.id = id;
-            b.className = `fa-solid ${icon} interactable`;
-            b.tabIndex = 0;
-            b.title = label;
-            b.setAttribute('role', 'button');
-            b.setAttribute('aria-label', label);
-            b.addEventListener('click', (e) => { e.stopPropagation(); open(quick); });
-            b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(quick); } });
-            const orders = [...host.children].map(c => parseInt(getComputedStyle(c).order, 10) || 0);
-            host.appendChild(b);
-            b.style.order = String(Math.max(0, ...orders) + 1);
-        }
-        b.style.display = settings().enabled ? '' : 'none';
+    let b = document.getElementById('odb-button');
+    if (!b) {
+        const wand = document.getElementById('extensionsMenuButton');
+        const host = wand?.parentElement || document.getElementById('leftSendForm');
+        if (!host) { if (tries < 40) setTimeout(() => placeButton(tries + 1), 500); return; }
+        b = document.createElement('div');
+        b.id = 'odb-button';
+        b.className = 'fa-solid fa-bag-shopping interactable';
+        b.tabIndex = 0;
+        b.title = 'OOTD & Bag';
+        b.setAttribute('role', 'button');
+        b.setAttribute('aria-label', 'OOTD & Bag');
+        b.addEventListener('click', (e) => { e.stopPropagation(); open(); });
+        b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+        const orders = [...host.children].map(c => parseInt(getComputedStyle(c).order, 10) || 0);
+        host.appendChild(b);
+        b.style.order = String(Math.max(0, ...orders) + 1);
     }
-    addMenuEntry();
-}
-
-// Also listed in the wand menu, in case a theme hides extra buttons by the chat box.
-function addMenuEntry(tries = 0) {
-    const menu = document.getElementById('extensionsMenu');
-    if (!menu) { if (tries < 40) setTimeout(() => addMenuEntry(tries + 1), 500); return; }
-    let item = document.getElementById('odb-menu-quick');
-    if (!item) {
-        item = document.createElement('div');
-        item.id = 'odb-menu-quick';
-        item.className = 'list-group-item flex-container flexGap5 interactable';
-        item.tabIndex = 0;
-        item.innerHTML = '<i class="fa-solid fa-shirt"></i><span>Quick change</span>';
-        item.addEventListener('click', () => open(true));
-        menu.appendChild(item);
-    }
-    item.style.display = settings().enabled ? '' : 'none';
+    b.style.display = settings().enabled ? '' : 'none';
 }
