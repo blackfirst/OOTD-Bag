@@ -138,7 +138,6 @@
 /* fold / unfold */
 #odb-window .odb-sec { display: flex; flex: none; flex-direction: column; gap: 8px; }
 #odb-window .odb-fold { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 12px; font-weight: 600; }
-#odb-panel .odb-more summary { cursor: pointer; padding: 8px 2px; }
 
 /* presets */
 #odb-window .odb-label { flex: none; text-align: left; opacity: .65; }

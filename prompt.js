@@ -1,8 +1,8 @@
-// LOAD ORDER 3/4: prompt
+// LOAD ORDER 3/5: prompt
 // OOTD & Bag - what the model is told, and the <ootd wear="..."/> tag
 
 import { setExtensionPrompt, extension_prompt_types, extension_prompt_roles } from '../../../../script.js';
-import { ID, context, data, settings, wornOutfit, wear } from './store.js';
+import { ID, context, data, settings, wornOutfit, wear, condition } from './store.js';
 
 // The reaction hint lasts until the character has replied once after the change.
 function noticeActive(d, type) {
@@ -13,6 +13,13 @@ function noticeActive(d, type) {
     return !chat.slice(d.notice.at).some(m => !m.is_user && !m.is_system);
 }
 
+export const GIFT_RULES = [
+    'Gift rules. Record a thing only when all of these are true: it is a physical object; it really changed hands in the present scene (given, bought for or by {{user}}, won, found or lent); {{user}} accepted and kept it.',
+    'Never record things that are only mentioned, shown, promised, offered but not yet accepted, refused, returned, imagined, dreamed or remembered from the past. Never record food or drink consumed on the spot, or affection such as a hug.',
+    'Consider every giver, not only the main character, and every item when several are given. Do not record the same thing twice.',
+    'For each one write <ootd get="NAME" from="WHO" type="TYPE" note="NOTE"/>. NAME is short and in English. TYPE is accessory (jewelry, watch, glasses, hair piece), outfit (clothes) or item (everything else). NOTE is a few words on the look or occasion, adding "borrowed" if lent. No quotation marks inside values.',
+].join(' ');
+
 export function buildPrompt(type) {
     const s = settings();
     if (!s.enabled) return '';
@@ -21,8 +28,11 @@ export function buildPrompt(type) {
     if (s.send) {
         const o = wornOutfit(d);
         if (o) lines.push(`[{{user}} is wearing: ${o.name}${o.desc ? ' (' + o.desc + ')' : ''}]`);
-        const bag = d.items.filter(i => i.carried && i.qty > 0).map(i => {
-            const extra = [i.desc, i.from && `gift from ${i.from}`].filter(Boolean).join('; ');
+        const on = d.items.filter(i => i.accessory && i.carried && i.qty > 0)
+            .map(i => i.name + ([i.desc, i.from && `gift from ${i.from}`].filter(Boolean).length ? ` (${[i.desc, i.from && `gift from ${i.from}`].filter(Boolean).join('; ')})` : ''));
+        if (on.length) lines.push(`[{{user}}'s accessories: ${on.join(', ')}]`);
+        const bag = d.items.filter(i => !i.accessory && i.carried && i.qty > 0).map(i => {
+            const extra = [i.desc, i.maxDur && `condition: ${condition(i).toLowerCase()}`, i.from && `gift from ${i.from}`].filter(Boolean).join('; ');
             return i.name + (i.qty > 1 ? ` x${i.qty}` : '') + (extra ? ` (${extra})` : '');
         });
         if (bag.length) lines.push(`[{{user}} is carrying: ${bag.join(', ')}]`);
@@ -32,6 +42,7 @@ export function buildPrompt(type) {
         const names = d.outfits.map(o => o.name).concat('none').join('|');
         lines.push(`[Only if {{user}}'s outfit changes in your reply, end it with <ootd wear="NAME"/>, NAME being one of: ${names}. Never mention the tag.]`);
     }
+    if (s.gifts) lines.push(`[After writing your reply, check whether {{user}} received something in it. ${GIFT_RULES} Put the tags at the very end. If nothing qualifies, add none. Never mention the tags.]`);
     return lines.join('\n');
 }
 
@@ -49,7 +60,7 @@ export const stripTag = (t) => t.replace(TAG(), '').replace(/[ \t]+\n/g, '\n').t
 
 // Apply the last tag in a reply, remembering the previous outfit so a swipe can undo it.
 export function applyTag(msg) {
-    const attrs = [...String(msg.mes).matchAll(TAG())].map(m => m[1]).filter(Boolean).pop();
+    const attrs = [...String(msg.mes).matchAll(TAG())].map(m => m[1]).filter(a => a && /\bwear\s*=/i.test(a)).pop();
     const value = attrs?.match(/wear\s*=\s*["'“”]([^"'“”]*)["'“”]/i)?.[1]?.trim().toLowerCase();
     if (!value) return false;
     const d = data();

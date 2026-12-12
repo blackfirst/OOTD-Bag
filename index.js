@@ -1,10 +1,11 @@
-// LOAD ORDER 1/4: entry point
+// LOAD ORDER 1/5: entry point
 // OOTD & Bag - entry point
 
 import * as ST from '../../../../script.js';
 import { eventSource, event_types } from '../../../../script.js';
 import { context, settings, save } from './store.js';
 import { inject, hasTag, stripTag, applyTag, syncWithMessage } from './prompt.js';
+import { readGifts, offerGifts } from './gifts.js';
 import { setupPanel, placeButton, render, reset, close } from './ui.js';
 
 function on(name, fn) {
@@ -24,6 +25,10 @@ function handleReply(id) {
     if (msg && !msg.is_user && hasTag(msg.mes)) {
         if (settings().autoTag) applyTag(msg);
         const raw = msg.mes;
+        const gifts = settings().gifts ? readGifts(raw) : [];
+        const chatId = c.getCurrentChatId?.();
+        // Ask after the message is on screen, and only if the same chat is still open.
+        if (gifts.length) setTimeout(() => { if (context()?.getCurrentChatId?.() === chatId && offerGifts(gifts)) render(); }, 300);
         msg.mes = stripTag(raw);
         if (msg.swipes?.[msg.swipe_id] === raw) msg.swipes[msg.swipe_id] = msg.mes;
         c.saveChat?.();

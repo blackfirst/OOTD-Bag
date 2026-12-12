@@ -1,4 +1,4 @@
-// LOAD ORDER 2/4: data
+// LOAD ORDER 2/5: data
 // OOTD & Bag - data, stored per character
 
 import { saveSettingsDebounced } from '../../../../script.js';
@@ -16,7 +16,8 @@ export const cleanName = (v) => text(v, 60).replace(/["<>|“”]/g, '').replace
 
 export function settings() {
     const s = (extension_settings[ID] ||= {});
-    for (const k of ['enabled', 'send', 'autoTag', 'notice']) if (typeof s[k] !== 'boolean') s[k] = true;
+    for (const k of ['enabled', 'autoTag']) if (typeof s[k] !== 'boolean') s[k] = true;
+    s.send = s.notice = s.gifts = true; // always on, no switch
     if (!s.chars || typeof s.chars !== 'object') s.chars = {};
     return s;
 }
@@ -32,6 +33,15 @@ export function charKey() {
 export const charName = () => context()?.name2 || '{{char}}';
 
 // Repairs anything missing or malformed (also used for imported files).
+const clamp = (v, min, max, fallback) => Math.max(min, Math.min(max, Number.isNaN(parseInt(v, 10)) ? fallback : parseInt(v, 10)));
+
+// Durability: maxDur = 0 means the item never wears out.
+export function condition(i) {
+    if (!i.maxDur) return '';
+    const left = i.dur / i.maxDur;
+    return !i.dur ? 'Broken' : left === 1 ? 'Like new' : left > 0.5 ? 'Good' : left > 0.2 ? 'Worn' : 'Damaged';
+}
+
 export function normalize(raw) {
     const d = raw && typeof raw === 'object' ? raw : {};
     const list = (v) => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
@@ -50,7 +60,10 @@ export function normalize(raw) {
         qty: Math.max(0, Math.min(9999, parseInt(i.qty, 10) || 0)),
         useText: text(i.useText, 500),
         carried: !!i.carried,
+        accessory: !!i.accessory, // worn from the Closet; "carried" means "on"
         consumable: !!i.consumable,
+        maxDur: i.consumable || i.accessory ? 0 : clamp(i.maxDur, 0, 999, 0),
+        dur: i.consumable || i.accessory ? 0 : clamp(i.dur, 0, clamp(i.maxDur, 0, 999, 0), clamp(i.maxDur, 0, 999, 0)),
         from: text(i.from, 60),
         occasion: text(i.occasion, 100),
     }));
