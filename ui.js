@@ -4,7 +4,7 @@ import { ID, data, save, wear, uid, charName, charKey, cleanName, text, addHisto
 import { inject } from './prompt.js';
 
 const CATEGORIES = ['Home', 'Date', 'Work', 'Party', 'Sleepwear', 'Other'];
-const view = { tab: 'outfits', category: '', query: '', edit: null };
+const view = { tab: 'outfits', category: '', query: '', edit: null, quick: false };
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = (m, type = 'success') => window.toastr?.[type](m, '', { escapeHtml: true });
@@ -15,23 +15,31 @@ function commit() { save(); inject(); render(); }
 
 const button = (act, label, icon, id = '', cls = '') =>
     `<button type="button" class="odb-btn ${cls}" data-act="${act}" data-id="${esc(id)}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
+// Icon-only button; the label stays available to screen readers and on hover.
+const iconButton = (act, label, icon, id = '', cls = '') =>
+    `<button type="button" class="odb-btn odb-icon ${cls}" data-act="${act}" data-id="${esc(id)}" title="${label}" aria-label="${label}"><i class="fa-solid ${icon}"></i></button>`;
+const tile = (icon, image) => image
+    ? `<img class="odb-thumb" src="${esc(image)}" alt="">`
+    : `<span class="odb-thumb"><i class="fa-solid ${icon}"></i></span>`;
+const pill = (label, cls = '') => label ? `<span class="odb-pill ${cls}">${esc(label)}</span>` : '';
+const empty = (icon, label) => `<div class="odb-empty"><i class="fa-solid ${icon}"></i><p>${label}</p></div>`;
 
 function outfitCard(o, worn) {
     return `<article class="odb-card${worn ? ' is-on' : ''}">
         <div class="odb-row">
-            ${o.image ? `<img class="odb-thumb" src="${esc(o.image)}" alt="">` : ''}
+            ${tile('fa-shirt', o.image)}
             <div class="odb-info">
-                <b>${o.pinned ? '<i class="fa-solid fa-thumbtack"></i> ' : ''}${esc(o.name)}</b>
-                <small>${esc([o.category, worn ? 'Wearing' : ''].filter(Boolean).join(' · '))}</small>
-                <p>${esc(o.desc)}</p>
+                <b>${esc(o.name)}</b>
+                <div class="odb-pills">${worn ? pill('Wearing', 'is-accent') : ''}${pill(o.category)}</div>
             </div>
+            ${iconButton('pin', o.pinned ? 'Unpin' : 'Pin', 'fa-thumbtack', o.id, o.pinned ? 'is-pinned' : 'is-faded')}
         </div>
-        <div class="odb-actions">
-            ${button('wear', worn ? 'Take off' : 'Wear', worn ? 'fa-xmark' : 'fa-check', o.id, 'is-main')}
-            ${button('pin', o.pinned ? 'Unpin' : 'Pin', 'fa-thumbtack', o.id)}
-            ${button('edit', 'Edit', 'fa-pen', o.id)}
-            ${button('copy', 'Copy', 'fa-copy', o.id)}
-            ${button('delete', 'Delete', 'fa-trash', o.id, 'is-danger')}
+        ${o.desc ? `<p class="odb-desc">${esc(o.desc)}</p>` : ''}
+        <div class="odb-foot">
+            ${button('wear', worn ? 'Take off' : 'Wear', worn ? 'fa-xmark' : 'fa-check', o.id, worn ? 'is-grow' : 'is-main is-grow')}
+            ${iconButton('edit', 'Edit', 'fa-pen', o.id)}
+            ${iconButton('copy', 'Copy', 'fa-copy', o.id)}
+            ${iconButton('delete', 'Delete', 'fa-trash', o.id, 'is-danger')}
         </div>
     </article>`;
 }
@@ -39,17 +47,20 @@ function outfitCard(o, worn) {
 function itemCard(i) {
     const gift = i.from ? `From ${i.from}${i.occasion ? ' · ' + i.occasion : ''}` : '';
     return `<article class="odb-card${i.carried ? ' is-on' : ''}">
-        <div class="odb-info">
-            <b>${esc(i.name)} <span class="odb-qty">x${i.qty}</span></b>
-            <small>${esc(gift)}</small>
-            <p>${esc(i.desc)}</p>
+        <div class="odb-row">
+            ${tile(i.from ? 'fa-gift' : 'fa-cube', '')}
+            <div class="odb-info">
+                <b>${esc(i.name)}</b>
+                <div class="odb-pills">${pill('x' + i.qty, i.qty ? '' : 'is-out')}${pill(gift)}</div>
+            </div>
+            <label class="odb-switch"><input type="checkbox" data-act="carry" data-id="${i.id}" ${i.carried ? 'checked' : ''}><span>Carry</span></label>
         </div>
-        <label class="odb-check"><input type="checkbox" data-act="carry" data-id="${i.id}" ${i.carried ? 'checked' : ''}> Carry</label>
-        <div class="odb-actions">
-            ${button('use', 'Use', 'fa-hand', i.id, 'is-main')}
+        ${i.desc ? `<p class="odb-desc">${esc(i.desc)}</p>` : ''}
+        <div class="odb-foot">
+            ${button('use', 'Use', 'fa-hand', i.id, 'is-main is-grow')}
             ${button('give', 'Give', 'fa-gift', i.id)}
-            ${button('edit', 'Edit', 'fa-pen', i.id)}
-            ${button('delete', 'Delete', 'fa-trash', i.id, 'is-danger')}
+            ${iconButton('edit', 'Edit', 'fa-pen', i.id)}
+            ${iconButton('delete', 'Delete', 'fa-trash', i.id, 'is-danger')}
         </div>
     </article>`;
 }
@@ -67,17 +78,21 @@ function visibleOutfits(d) {
 
 function listHtml(d) {
     if (view.tab === 'history') {
-        return d.history.map(h => `<article class="odb-card"><b>${h.type === 'give' ? 'Gave' : 'Received'} ${esc(h.item)}</b>
-            <small>${esc([(h.type === 'give' ? 'To ' : 'From ') + h.who, h.note, h.date].filter(Boolean).join(' · '))}</small></article>`).join('')
-            || '<p class="odb-empty">No history yet</p>';
+        return d.history.map(h => `<article class="odb-card odb-log">
+            <span class="odb-thumb"><i class="fa-solid ${h.type === 'give' ? 'fa-arrow-up' : 'fa-arrow-down'}"></i></span>
+            <div class="odb-info"><b>${h.type === 'give' ? 'Gave' : 'Received'} ${esc(h.item)}</b>
+            <small>${esc([(h.type === 'give' ? 'To ' : 'From ') + h.who, h.note, h.date].filter(Boolean).join(' · '))}</small></div></article>`).join('')
+            || empty('fa-clock-rotate-left', 'No history yet');
     }
     const list = view.tab === 'outfits' ? visibleOutfits(d).map(o => outfitCard(o, o.id === d.worn)) : d.items.filter(matches).map(itemCard);
-    return list.join('') || `<p class="odb-empty">${view.query || view.category ? 'No matches' : 'Nothing here yet. Tap Add to start.'}</p>`;
+    if (list.length) return list.join('');
+    if (view.query || view.category) return empty('fa-magnifying-glass', 'No matches');
+    return view.tab === 'outfits' ? empty('fa-shirt', 'No outfits yet. Tap Add outfit to start.') : empty('fa-bag-shopping', 'Your bag is empty.');
 }
 
 function field(name, label, value, type = 'text') {
     if (type === 'area') return `<label>${label}<textarea class="text_pole" name="${name}" rows="3">${esc(value)}</textarea></label>`;
-    return `<label>${label}<input class="text_pole" type="${type}" name="${name}" value="${esc(value)}"${type === 'number' ? ' min="0" max="9999"' : ''}></label>`;
+    return `<label>${label}<input class="text_pole" autocomplete="off" type="${type}" name="${name}" value="${esc(value)}"${type === 'number' ? ' min="0" max="9999"' : ''}></label>`;
 }
 
 function formHtml() {
@@ -85,23 +100,34 @@ function formHtml() {
     const check = (name, label) => `<label class="odb-check"><input type="checkbox" name="${name}" ${v[name] ? 'checked' : ''}> ${label}</label>`;
     let body;
     if (kind === 'outfit') {
-        body = field('name', 'Outfit name', v.name)
+        body = field('odbTitle', 'Outfit name', v.name)
             + field('desc', 'Full outfit description', v.desc, 'area')
-            + `<label>Category<input class="text_pole" name="category" list="odb-cats" value="${esc(v.category)}"></label>
+            + `<label>Category<input class="text_pole" autocomplete="off" name="category" list="odb-cats" value="${esc(v.category)}"></label>
                <datalist id="odb-cats">${CATEGORIES.map(c => `<option value="${c}">`).join('')}</datalist>
                <label>Picture (optional)<input type="file" name="file" accept="image/*"></label>`
             + (v.image ? `<img class="odb-thumb" src="${esc(v.image)}" alt="">${check('dropImage', 'Remove picture')}` : '');
     } else {
-        body = field('name', 'Item name', v.name)
+        body = field('odbTitle', 'Item name', v.name)
             + field('desc', 'Description', v.desc, 'area')
             + field('qty', 'Quantity', v.qty ?? 1, 'number')
             + field('useText', 'Notification when used, e.g. Umbrella opened', v.useText)
             + (kind === 'gift' ? field('from', 'Given by', v.from) + field('occasion', 'Occasion', v.occasion) : '')
             + check('carried', 'Carry') + check('consumable', 'Quantity goes down on use');
     }
-    return `<form class="odb-form">${body}<div class="odb-actions">
-        <button type="submit" class="odb-btn is-main"><i class="fa-solid fa-floppy-disk"></i><span>Save</span></button>
+    const title = `${v.id ? 'Edit' : 'New'} ${kind === 'outfit' ? 'outfit' : kind === 'gift' ? 'gift' : 'item'}`;
+    return `<form class="odb-form"><h3>${title}</h3>${body}<div class="odb-foot odb-savebar">
+        <button type="submit" class="odb-btn is-main is-grow"><i class="fa-solid fa-floppy-disk"></i><span>Save</span></button>
         ${button('cancel', 'Cancel', 'fa-xmark')}</div></form>`;
+}
+
+// One tap on a tile wears it and closes the window.
+function renderQuick(d, el, body) {
+    const tileButton = (id, label, icon, image) => `<button type="button" class="odb-quick${d.worn === id ? ' is-on' : ''}" data-quick="${id}" aria-pressed="${d.worn === id}">
+        ${tile(icon, image)}<span>${esc(label)}</span></button>`;
+    el.querySelector('.odb-now').textContent = d.outfits.find(o => o.id === d.worn)?.name || 'No outfit on';
+    body.innerHTML = d.outfits.length
+        ? `<div class="odb-grid">${[...d.outfits].sort((a, b) => b.pinned - a.pinned).map(o => tileButton(o.id, o.name, 'fa-shirt', o.image)).join('')}${tileButton('', 'Take off', 'fa-ban', '')}</div>`
+        : empty('fa-shirt', 'No outfits yet. Add one from the bag button.');
 }
 
 export function render() {
@@ -109,8 +135,14 @@ export function render() {
     const el = root();
     const d = data();
     const body = el.querySelector('.odb-body');
-    const tab = (key, label) => `<button type="button" class="odb-tab${view.tab === key ? ' is-on' : ''}" data-tab="${key}">${label}</button>`;
-    el.querySelector('.odb-tabs').innerHTML = tab('outfits', 'Outfits') + tab('items', 'Bag') + tab('history', 'History');
+    el.classList.toggle('is-quick', view.quick);
+    el.querySelector('.odb-title b').textContent = view.quick ? 'Quick change' : 'OOTD & Bag';
+    if (view.quick) return renderQuick(d, el, body);
+    const tab = (key, label, icon) => `<button type="button" class="odb-tab${view.tab === key ? ' is-on' : ''}" data-tab="${key}" aria-pressed="${view.tab === key}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
+    el.querySelector('.odb-tabs').innerHTML = tab('outfits', 'Outfits', 'fa-shirt') + tab('items', 'Bag', 'fa-bag-shopping') + tab('history', 'History', 'fa-clock-rotate-left');
+    const worn = d.outfits.find(o => o.id === d.worn);
+    const carried = d.items.filter(i => i.carried && i.qty > 0).length;
+    el.querySelector('.odb-now').textContent = `${worn ? 'Wearing ' + worn.name : 'No outfit on'} · ${carried} carried`;
 
     if (view.edit) { body.innerHTML = formHtml(); return; }
 
@@ -118,12 +150,12 @@ export function render() {
     if (view.tab === 'outfits') {
         const cats = [...new Set(d.outfits.map(o => o.category).filter(Boolean))];
         if (view.category && !cats.includes(view.category)) view.category = '';
-        tools = `<div class="odb-actions">${button('add', 'Add outfit', 'fa-plus', '', 'is-main')}${button('random', 'Random', 'fa-shuffle')}</div>
+        tools = `<div class="odb-foot">${button('add', 'Add outfit', 'fa-plus', '', 'is-main is-grow')}${button('random', 'Random', 'fa-shuffle')}</div>
             <div class="odb-chips">${['', ...cats].map(c => `<button type="button" class="odb-chip${view.category === c ? ' is-on' : ''}" data-cat="${esc(c)}">${esc(c || 'All')}</button>`).join('')}</div>`;
     } else if (view.tab === 'items') {
-        tools = `<div class="odb-actions">${button('add', 'Add item', 'fa-plus', '', 'is-main')}${button('receive', 'Receive', 'fa-gift')}</div>`;
+        tools = `<div class="odb-foot">${button('add', 'Add item', 'fa-plus', '', 'is-main is-grow')}${button('receive', 'Receive', 'fa-gift')}</div>`;
     }
-    const search = view.tab === 'history' ? '' : `<input type="search" class="text_pole odb-search" placeholder="Search" value="${esc(view.query)}">`;
+    const search = view.tab === 'history' ? '' : `<input type="search" autocomplete="off" name="odb-search" class="text_pole odb-search" placeholder="Search" value="${esc(view.query)}">`;
     body.innerHTML = `${tools}${search}<div class="odb-list">${listHtml(d)}</div>`;
 }
 
@@ -152,7 +184,7 @@ async function readImage(file) {
 async function submit(form) {
     const { kind, value, owner } = view.edit;
     const f = new FormData(form);
-    const name = cleanName(f.get('name'));
+    const name = cleanName(f.get('odbTitle'));
     if (!name) return toast('Enter a name first', 'info');
     const d = data();
     let entry;
@@ -238,7 +270,11 @@ function build() {
     el.hidden = true;
     el.setAttribute('popover', 'manual');
     el.innerHTML = `<div class="odb-sheet" role="dialog" aria-modal="true" aria-label="OOTD & Bag">
-        <header><b>OOTD &amp; Bag</b><button type="button" class="odb-btn" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button></header>
+        <header>
+            <span class="odb-logo"><i class="fa-solid fa-bag-shopping"></i></span>
+            <div class="odb-title"><b>OOTD &amp; Bag</b><small class="odb-now"></small></div>
+            <button type="button" class="odb-btn odb-icon" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+        </header>
         <nav class="odb-tabs"></nav>
         <div class="odb-body"></div>
     </div>`;
@@ -246,6 +282,12 @@ function build() {
     el.addEventListener('click', (e) => {
         e.stopPropagation(); // keep SillyTavern from treating taps here as taps outside its panels
         if (e.target === el || e.target.closest('[data-close]')) return close();
+        const quick = e.target.closest('[data-quick]');
+        if (quick) {
+            const id = quick.dataset.quick;
+            if (wear(id)) { inject(); toast(id ? `Wearing "${data().outfits.find(o => o.id === id)?.name}"` : 'Outfit taken off'); }
+            return close();
+        }
         const tab = e.target.closest('[data-tab]');
         if (tab) { Object.assign(view, { tab: tab.dataset.tab, query: '', category: '', edit: null }); return render(); }
         const cat = e.target.closest('[data-cat]');
@@ -263,13 +305,16 @@ function build() {
     return el;
 }
 
-export function open() {
+export function open(quick = false) {
     if (!settings().enabled) return toast('OOTD & Bag is turned off', 'info');
     if (charKey() === 'none') return toast('Open a character chat first', 'info');
     const el = build();
     el.hidden = false;
+    const rgb = (getComputedStyle(document.body).color.match(/[\d.]+/g) || []).map(Number);
+    el.dataset.tone = rgb.length > 2 && 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 128 ? 'light' : 'dark';
     try { el.showPopover?.(); } catch { /* a plain fixed overlay still works */ }
     view.edit = null;
+    view.quick = quick;
     render();
 }
 
@@ -313,19 +358,20 @@ export function setupPanel(tries = 0) {
     const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
     if (!host) { if (tries < 20) setTimeout(() => setupPanel(tries + 1), 300); return; }
     if (document.getElementById('odb-panel')) return;
-    const toggle = (k, label) => `<label class="checkbox_label"><input type="checkbox" data-setting="${k}" ${settings()[k] ? 'checked' : ''}><span>${label}</span></label>`;
+    const toggle = (k, label) => `<label class="odb-opt"><span>${label}</span><input type="checkbox" data-setting="${k}" ${settings()[k] ? 'checked' : ''}></label>`;
+    const action = (k, label, icon) => `<button type="button" class="odb-act" data-panel="${k}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
     host.insertAdjacentHTML('beforeend', `<div id="odb-panel"><div class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header"><b>OOTD &amp; Bag</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
         <div class="inline-drawer-content">
-            ${toggle('enabled', 'Enable')}
-            ${toggle('send', 'Tell the model my outfit and carried items')}
-            ${toggle('notice', 'Characters may react to a new outfit')}
-            ${toggle('autoTag', 'Model can change outfits (ootd tag)')}
-            <div class="odb-actions">
-                <button type="button" class="menu_button" data-panel="open">Open</button>
-                <button type="button" class="menu_button" data-panel="export">Export</button>
-                <button type="button" class="menu_button" data-panel="import">Import</button>
+            <div class="odb-opts">
+                ${toggle('enabled', 'Enable')}
+                ${toggle('send', 'Share outfit and carried items')}
+                ${toggle('notice', 'Characters react to new outfits')}
+                ${toggle('autoTag', 'Model can change outfits')}
             </div>
+            ${action('open', 'Open wardrobe', 'fa-bag-shopping')}
+            ${action('quick', 'Quick change', 'fa-shirt')}
+            <div class="odb-backup">${action('export', 'Back up', 'fa-download')}${action('import', 'Restore', 'fa-upload')}</div>
             <input type="file" accept=".json,application/json" hidden>
         </div></div></div>`);
     const panel = document.getElementById('odb-panel');
@@ -343,30 +389,51 @@ export function setupPanel(tries = 0) {
         const what = e.target.closest('[data-panel]')?.dataset.panel;
         if (!what) return;
         e.stopPropagation();
-        if (what === 'open') return open();
+        if (what === 'open') return open(false);
+        if (what === 'quick') return open(true);
         if (charKey() === 'none') return toast('Open a character chat first', 'info');
         if (what === 'export') exportData(); else file.click();
     });
 }
 
 export function placeButton(tries = 0) {
-    let b = document.getElementById('odb-button');
-    if (!b) {
-        const wand = document.getElementById('extensionsMenuButton');
-        const host = wand?.parentElement || document.getElementById('leftSendForm');
-        if (!host) { if (tries < 40) setTimeout(() => placeButton(tries + 1), 500); return; }
-        b = document.createElement('div');
-        b.id = 'odb-button';
-        b.className = 'fa-solid fa-bag-shopping interactable';
-        b.tabIndex = 0;
-        b.title = 'OOTD & Bag';
-        b.setAttribute('role', 'button');
-        b.setAttribute('aria-label', 'OOTD & Bag');
-        b.addEventListener('click', (e) => { e.stopPropagation(); open(); });
-        b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-        host.appendChild(b);
-        const orders = [...host.children].map(c => parseInt(getComputedStyle(c).order, 10) || 0);
-        b.style.order = String(Math.max(0, ...orders) + 1);
+    const wand = document.getElementById('extensionsMenuButton');
+    const host = wand?.parentElement || document.getElementById('leftSendForm');
+    if (!host) { if (tries < 40) setTimeout(() => placeButton(tries + 1), 500); return; }
+    for (const [id, icon, label, quick] of [['odb-button', 'fa-bag-shopping', 'OOTD & Bag', false], ['odb-quick-button', 'fa-shirt', 'Quick change', true]]) {
+        let b = document.getElementById(id);
+        if (!b) {
+            b = document.createElement('div');
+            b.id = id;
+            b.className = `fa-solid ${icon} interactable`;
+            b.tabIndex = 0;
+            b.title = label;
+            b.setAttribute('role', 'button');
+            b.setAttribute('aria-label', label);
+            b.addEventListener('click', (e) => { e.stopPropagation(); open(quick); });
+            b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(quick); } });
+            const orders = [...host.children].map(c => parseInt(getComputedStyle(c).order, 10) || 0);
+            host.appendChild(b);
+            b.style.order = String(Math.max(0, ...orders) + 1);
+        }
+        b.style.display = settings().enabled ? '' : 'none';
     }
-    b.style.display = settings().enabled ? '' : 'none';
+    addMenuEntry();
+}
+
+// Also listed in the wand menu, in case a theme hides extra buttons by the chat box.
+function addMenuEntry(tries = 0) {
+    const menu = document.getElementById('extensionsMenu');
+    if (!menu) { if (tries < 40) setTimeout(() => addMenuEntry(tries + 1), 500); return; }
+    let item = document.getElementById('odb-menu-quick');
+    if (!item) {
+        item = document.createElement('div');
+        item.id = 'odb-menu-quick';
+        item.className = 'list-group-item flex-container flexGap5 interactable';
+        item.tabIndex = 0;
+        item.innerHTML = '<i class="fa-solid fa-shirt"></i><span>Quick change</span>';
+        item.addEventListener('click', () => open(true));
+        menu.appendChild(item);
+    }
+    item.style.display = settings().enabled ? '' : 'none';
 }
