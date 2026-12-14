@@ -1,7 +1,9 @@
 // LOAD ORDER 2/5: data
-// OOTD & Bag - data, stored per character
+// OOTD & Bag - data, stored per persona
 
+import * as ST from '../../../../script.js';
 import { saveSettingsDebounced } from '../../../../script.js';
+import * as Personas from '../../../personas.js';
 import { extension_settings } from '../../../extensions.js';
 
 export const ID = 'ootd_bag';
@@ -56,12 +58,19 @@ export function settings() {
     return s;
 }
 
-export function charKey() {
+// Gifts and diary entries stay with the character or group they came from.
+export function giftKey() {
     const c = context();
     if (!c) return 'none';
     if (c.groupId) return 'group:' + c.groupId;
     const ch = c.characters?.[c.characterId];
     return ch ? 'char:' + (ch.avatar || ch.name) : 'none';
+}
+
+// The wardrobe belongs to the persona, so every character and group sees the same one.
+export function charKey() {
+    const avatar = Personas.user_avatar || ST.user_avatar;
+    return avatar ? 'persona:' + avatar : 'none';
 }
 
 export const charName = () => context()?.name2 || '{{char}}';
@@ -88,6 +97,7 @@ export function normalize(raw) {
         pinned: !!o.pinned,
         from: text(o.from, 60),
         occasion: text(o.occasion, 100),
+        ch: text(o.ch, 200),
     }));
     d.items = list(d.items).map((i) => ({
         id: /^[a-z0-9]+$/.test(i.id) ? i.id : uid(),
@@ -106,6 +116,7 @@ export function normalize(raw) {
                 : clamp(i.dur, 0, clamp(i.maxDur, 0, 999, 0), clamp(i.maxDur, 0, 999, 0)),
         from: text(i.from, 60),
         occasion: text(i.occasion, 100),
+        ch: text(i.ch, 200),
     }));
     d.history = list(d.history)
         .slice(0, 200)
@@ -117,6 +128,7 @@ export function normalize(raw) {
             note: text(h.note, 100),
             look: text(h.look, 500),
             date: text(h.date, 40),
+            ch: text(h.ch, 200),
         }));
     if (!d.outfits.some((o) => o.id === d.worn)) d.worn = '';
     // "Nude" only holds while no outfit and no underwear is on.
@@ -125,25 +137,125 @@ export function normalize(raw) {
     return d;
 }
 
+// One time only: gathers the old per-character wardrobes into the current persona.
+// The old entries are left in place as a backup.
+function mergeOld(s, key) {
+    const current = context()?.characters?.[context()?.characterId];
+    const first = current ? 'char:' + (current.avatar || current.name) : '';
+    const old = Object.keys(s.chars)
+        .filter((k) => /^(char|group):/.test(k))
+        .sort((a, b) => (b === first) - (a === first)); // the open character keeps its worn look
+    const all = normalize(structuredClone(s.chars[key] || {}));
+    for (const k of old) {
+        const d = normalize(structuredClone(s.chars[k]));
+        for (const list of ['outfits', 'items']) {
+            for (const x of d[list]) {
+                const same = (y) => y.name.toLowerCase() === x.name.toLowerCase();
+                let hit = all[list].find((y) => same(y) && y.desc === x.desc);
+                if (!hit) {
+                    const base = x.name;
+                    for (let n = 2; all[list].some(same); n++) x.name = `${base} ${n}`;
+                    if (all[list].some((y) => y.id === x.id)) x.id = uid();
+                    all[list].push(x);
+                    hit = x;
+                }
+                if (list === 'outfits' && !all.worn && !all.bare && d.worn === x.id) all.worn = hit.id;
+            }
+        }
+        all.history.push(...d.history.filter((h) => !all.history.some((y) => y.id === h.id)));
+    }
+    return all;
+}
+
+const LISTS = ['outfits', 'items', 'history'];
+
+// One time only: finds out from the old backups which character each gift came from.
+function tagOldGifts(s) {
+    const keys = Object.keys(s.chars);
+    for (const p of keys.filter((k) => k.startsWith('persona:'))) {
+        const d = normalize(s.chars[p]);
+        for (const k of keys.filter((k) => /^(char|group):/.test(k))) {
+            const old = normalize(structuredClone(s.chars[k]));
+            for (const list of LISTS) {
+                for (const x of old[list]) {
+                    if (list !== 'history' && !x.from) continue;
+                    const match = (y) => {
+                        if (list === 'history') return y.id === x.id;
+                        const a = y.name.toLowerCase();
+                        const b = x.name.toLowerCase();
+                        return !!y.from && y.desc === x.desc && (a === b || a.startsWith(b + ' '));
+                    };
+                    const free = d[list].find((y) => match(y) && !y.ch);
+                    if (free) free.ch = k;
+                    else if (!d[list].some((y) => match(y) && y.ch === k)) {
+                        // two characters gave the same thing: each keeps a copy
+                        const other = d[list].find(match);
+                        if (other && list !== 'history') d[list].push({ ...other, ch: k, id: uid() });
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Moves other characters' gifts out of sight (into d.stash) and brings this one's back.
+function splitGifts(d) {
+    const here = giftKey();
+    const stash = d.stash || {};
+    d.stash = {};
+    for (const list of LISTS) {
+        const all = [...(d[list] || []), ...(stash[list] || [])];
+        for (const x of all) {
+            if (list !== 'history' && !x.from) x.ch = '';
+            else if (!x.ch && here !== 'none') x.ch = here;
+        }
+        d[list] = all.filter((x) => !x.ch || x.ch === here);
+        d.stash[list] = all.filter((x) => x.ch && x.ch !== here);
+    }
+    // A worn gift outfit comes off in other chats and goes back on in its own.
+    d.giftWorn ||= {};
+    const hidden = d.stash.outfits.find((o) => o.id === d.worn);
+    if (hidden) {
+        d.giftWorn[hidden.ch] = hidden.id;
+        d.worn = '';
+    }
+    if (!d.worn && !d.bare && d.outfits.some((o) => o.id === d.giftWorn[here])) {
+        d.worn = d.giftWorn[here];
+        delete d.giftWorn[here];
+    }
+    return d;
+}
+
 export function data() {
     const s = settings();
     const key = charKey();
-    return (s.chars[key] = normalize(s.chars[key]));
+    if (!s.personaMerged && key !== 'none') {
+        s.chars[key] = mergeOld(s, key);
+        s.personaMerged = true;
+        save();
+    }
+    if (!s.giftsSplit && s.personaMerged) {
+        tagOldGifts(s);
+        s.giftsSplit = true;
+        save();
+    }
+    return (s.chars[key] = normalize(splitGifts(s.chars[key] || {})));
 }
 
 export function replaceData(raw) {
-    settings().chars[charKey()] = normalize(raw);
+    const { stash, giftWorn } = data();
+    settings().chars[charKey()] = normalize({ ...raw, stash, giftWorn });
     save();
 }
 
-// Saved looks are shared by every character; wardrobes stay separate.
+// Saved looks are shared by every persona; wardrobes stay separate.
 export function presets() {
     const s = settings();
     if (!Array.isArray(s.presets)) s.presets = [];
     return s.presets;
 }
 
-// Copies anything this character does not own yet, then wears and packs the look.
+// Copies anything this persona does not own yet, then wears and packs the look.
 export function applyPreset(p, d = data()) {
     const saved = normalize(structuredClone({ outfits: p.outfit ? [p.outfit] : [], items: p.items || [] }));
     const find = (list, x) => list.find((y) => y.name.toLowerCase() === x.name.toLowerCase() && y.desc === x.desc);
@@ -153,6 +265,8 @@ export function applyPreset(p, d = data()) {
         list.push({ ...x, id: uid() });
         return list[list.length - 1];
     };
+    const here = giftKey();
+    for (const k of ['outfits', 'items']) saved[k] = saved[k].filter((x) => !x.ch || x.ch === here);
     d.items.forEach((i) => {
         i.carried = false;
     });
@@ -190,5 +304,8 @@ export function wearNothing() {
 }
 
 export function addHistory(type, item, who, note = '', look = '', date = '') {
-    data().history.unshift({ id: uid(), type, item, who, note, look, date: date || diaryDate() });
+    // Write straight to the stored list, so items the caller is still editing stay valid.
+    const d = settings().chars[charKey()] || data();
+    const ch = giftKey() === 'none' ? '' : giftKey();
+    d.history.unshift({ id: uid(), type, item, who, note, look, date: date || diaryDate(), ch });
 }
