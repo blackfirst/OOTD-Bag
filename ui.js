@@ -351,7 +351,7 @@ function renderQuick(d, body) {
     const addAccessory = quickTile('data-act="addAcc"', 'Add new', 'fa-plus', false);
 
     body.innerHTML =
-        `<div class="odb-foot">${button('savePreset', 'Save this look', 'fa-bookmark', '', 'is-main is-grow')}</div>` +
+        `<div class="odb-foot">${button('savePreset', 'Save this look', 'fa-bookmark', '', 'is-main is-grow')}${button('saveAll', 'Save all', 'fa-box-archive')}</div>` +
         (looks ? section('looks', 'My Looks', scrollRow('looks', looks, 'odb-presets')) : '') +
         (d.outfits.length ? '' : empty('fa-shirt', 'No looks yet. Add one in your Closet.')) +
         section('fits', 'Outfits', scrollRow('fits', outfits + off + nude)) +
@@ -522,6 +522,23 @@ function toggleUnderwear(id) {
     commit();
 }
 
+// Adds whatever is missing from a saved set. What is worn or carried stays as it is.
+function addSet(p, d) {
+    const saved = normalize(structuredClone({ outfits: p.outfits, items: p.items }));
+    let added = 0;
+    for (const key of ['outfits', 'items']) {
+        for (const x of saved[key]) {
+            const same = (y) => y.name.toLowerCase() === x.name.toLowerCase();
+            if (d[key].some((y) => same(y) && y.desc === x.desc)) continue;
+            const base = x.name;
+            for (let n = 2; d[key].some(same); n++) x.name = `${base} ${n}`;
+            d[key].push({ ...x, id: uid(), ...(key === 'items' && { carried: false }) });
+            added++;
+        }
+    }
+    return added;
+}
+
 function act(name, id) {
     const d = data();
     const isOutfit = view.tab === 'outfits';
@@ -550,12 +567,33 @@ function act(name, id) {
         toast(`Saved "${title}" to My Looks`);
         return commit();
     }
+    if (name === 'saveAll') {
+        // Every outfit and belonging in one entry. Gifts stay with their character.
+        const outfits = d.outfits.filter((o) => !o.from);
+        const items = d.items.filter((i) => !i.from);
+        if (!outfits.length && !items.length) return toast('Nothing to save yet', 'info');
+        const title = cleanName(window.prompt('Name this set', 'All outfits'));
+        if (!title) return;
+        const entry = structuredClone({ id: uid(), name: title, outfits, items });
+        const all = presets();
+        const at = all.findIndex((p) => p.name.toLowerCase() === title.toLowerCase());
+        if (at >= 0 && !window.confirm(`Replace "${all[at].name}" in My Looks?`)) return;
+        if (at < 0) all.push(entry);
+        else all[at] = entry;
+        toast(`Saved ${outfits.length} outfits and ${items.length} items to "${title}"`);
+        return commit();
+    }
     if (name === 'usePreset' || name === 'dropPreset') {
         const p = presets().find((v) => v.id === id);
         if (!p) return;
         if (name === 'dropPreset') {
             if (!window.confirm(`Remove "${p.name}" from My Looks?`)) return;
             presets().splice(presets().indexOf(p), 1);
+            return commit();
+        }
+        if (p.outfits) {
+            const added = addSet(p, d);
+            toast(added ? `Added ${added} from "${p.name}"` : 'You already have all of these', 'info');
             return commit();
         }
         applyPreset(p, d);
