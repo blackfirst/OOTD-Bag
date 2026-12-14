@@ -350,10 +350,20 @@ function renderQuick(d, body) {
         .join('');
     const addAccessory = quickTile('data-act="addAcc"', 'Add new', 'fa-plus', false);
 
+    // Only offer what can be used right now.
+    const canSave = d.outfits.some((o) => o.id === d.worn) || d.items.some((i) => i.carried);
+    const canSaveAll = [...d.outfits, ...d.items].some((x) => !x.from);
+    const saves =
+        (canSave ? button('savePreset', 'Save current look', 'fa-bookmark', '', 'is-main is-grow') : '') +
+        (canSaveAll ? button('saveAll', 'Save everything', 'fa-box-archive', '', 'is-grow') : '');
+
     body.innerHTML =
-        `<div class="odb-foot">${button('savePreset', 'Save this look', 'fa-bookmark', '', 'is-main is-grow')}${button('saveAll', 'Save all', 'fa-box-archive')}</div>` +
+        (saves ? `<div class="odb-foot">${saves}</div>` : '') +
         (looks ? section('looks', 'My Looks', scrollRow('looks', looks, 'odb-presets')) : '') +
-        (d.outfits.length ? '' : empty('fa-shirt', 'No looks yet. Add one in your Closet.')) +
+        (d.outfits.length
+            ? ''
+            : empty('fa-shirt', 'No looks yet.') +
+              `<div class="odb-foot">${button('addLook', 'Add look', 'fa-plus', '', 'is-main is-grow')}</div>`) +
         section('fits', 'Outfits', scrollRow('fits', outfits + off + nude)) +
         (under ? section('underQuick', 'Underwear', scrollRow('under', under)) : '') +
         section('accQuick', 'Accessories', scrollRow('accessories', accessories + addAccessory));
@@ -600,6 +610,10 @@ function act(name, id) {
         inject();
         close();
         return toast(`Now styled: ${p.name}`);
+    }
+    if (name === 'addLook') {
+        view.tab = 'outfits';
+        return edit('outfit', {});
     }
     if (name === 'add') return edit(isOutfit ? 'outfit' : 'item', isOutfit ? {} : { carried: true });
     if (name === 'scan') {
