@@ -2,7 +2,18 @@
 // OOTD & Bag - what the model is told, and the <ootd wear="..."/> tag
 
 import { setExtensionPrompt, extension_prompt_types, extension_prompt_roles } from '../../../../script.js';
-import { ID, context, data, settings, wornOutfit, wear, condition } from './store.js';
+import {
+    ID,
+    context,
+    data,
+    settings,
+    wornOutfit,
+    wear,
+    wearNothing,
+    underwearOn,
+    restoreState,
+    condition,
+} from './store.js';
 
 // The reaction hint lasts until the character has replied once after the change.
 function noticeActive(d, type) {
@@ -71,13 +82,16 @@ export function buildPrompt(type) {
         if ((o || d.bare) && s.notice && noticeActive(d, type))
             lines.push('[{{user}} has just changed outfit. Characters who can see it may react naturally.]');
     }
-    if (s.autoTag && d.outfits.length >= 2) {
-        const names = d.outfits
-            .map((o) => o.name)
-            .concat('none')
-            .join('|');
+    if (s.autoTag && d.outfits.length >= 1) {
+        // The model picks a category (Work, Sleepwear...) and the extension chooses the outfit in it.
+        // Outfits without a category are offered by name instead.
+        const cats = [...new Set(d.outfits.map((o) => o.category).filter(Boolean))];
+        const loose = d.outfits.filter((o) => !o.category).map((o) => o.name);
         lines.push(
-            `[Only if {{user}}'s outfit changes in your reply, end it with <ootd wear="NAME"/>, NAME being one of: ${names}. Never mention the tag.]`,
+            `[Only if {{user}}'s outfit changes in your reply, end it with <ootd wear="NAME"/>. NAME is exactly one of: ${[...cats, ...loose, 'none', 'nude'].join(' | ')}. ` +
+                `Pick what suits the scene: time of day, place, weather, activity, dress code, and any outfit the story says {{user}} puts on or is given. ` +
+                `Use none when the outfit comes off but underwear stays on, and nude when everything comes off (bathing, changing, intimate scenes). ` +
+                `When {{user}} dresses again, give a category. Use no tag when nothing changes. Never mention the tag.]`,
         );
     }
     if (s.gifts)
@@ -127,6 +141,14 @@ export function stripTag(t) {
         .trim();
 }
 
+// A category picks one of its outfits: the one already on if it fits, otherwise a random one.
+// An exact outfit name still works too.
+function pickOutfit(d, value) {
+    const inCat = d.outfits.filter((o) => o.category.toLowerCase() === value);
+    if (inCat.length) return inCat.find((o) => o.id === d.worn) || inCat[Math.floor(Math.random() * inCat.length)];
+    return d.outfits.find((o) => o.name.toLowerCase() === value) || null;
+}
+
 // Apply the last tag in a reply, remembering the previous outfit so a swipe can undo it.
 export function applyTag(msg) {
     const attrs = [...String(msg.mes).matchAll(TAG())]
@@ -134,25 +156,40 @@ export function applyTag(msg) {
         .filter((a) => a && /\bwear\s*=/i.test(a))
         .pop();
     const value = attrs
-        ?.match(/wear\s*=\s*["'“”]([^"'“”]*)["'“”]/i)?.[1]
-        ?.trim()
+        ?.match(/wear\s*=\s*[\"'“”]([^\"'“”]*)[\"'“”]/i)?.[1]
+        ?.replace(/\s*\([^)]*\)\s*$/, '') // the model copied the "(category - look)" part
+        .trim()
         .toLowerCase();
     if (!value) return false;
     const d = data();
-    const hit = d.outfits.find((o) => o.name.toLowerCase() === value);
-    if (!hit && value !== 'none') return false;
+    const hit = pickOutfit(d, value);
+    if (!hit && value !== 'none' && value !== 'nude') return false;
     const before = d.worn;
-    if (!wear(hit ? hit.id : '', false)) return false;
+    const snap = { worn: d.worn, bare: !!d.bare, under: underwearOn(d) };
+    const changed = value === 'nude' ? wearNothing(false) : wear(hit ? hit.id : '', false);
+    if (!changed) return false;
     msg.ootd_bag_base ??= before;
+    msg.ootd_bag_snap ??= snap;
     msg.extra = msg.extra || {};
     msg.extra.ootd_bag = data().worn;
+    msg.extra.ootd_bag_nude = !!data().bare;
     return true;
 }
 
+// Swiping shows another version of a reply, so match the outfit that version left behind.
 export function syncWithMessage(msg) {
     if (!msg || msg.is_user) return false;
+    if (msg.extra?.ootd_bag_nude) return wearNothing(false);
     const target = msg.extra?.ootd_bag ?? msg.ootd_bag_base;
     if (typeof target !== 'string') return false;
     if (target && !data().outfits.some((o) => o.id === target)) return false;
     return wear(target, false);
+}
+
+// Regenerating throws the reply away, so go back to exactly how things were before it.
+export function undoMessage(msg) {
+    if (!msg || msg.is_user) return false;
+    if (msg.ootd_bag_snap) return restoreState(msg.ootd_bag_snap);
+    if (typeof msg.ootd_bag_base === 'string') return wear(msg.ootd_bag_base, false);
+    return false;
 }

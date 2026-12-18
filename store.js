@@ -283,7 +283,15 @@ export function wear(id, byUser = true) {
     const d = data();
     if (d.worn === id) return false;
     d.worn = id;
-    if (id) d.bare = false;
+    if (id) {
+        // Dressed again by the model after being undressed by it: the underwear goes back on too.
+        if (!byUser && d.bare && Array.isArray(d.stripped))
+            d.items.forEach((i) => {
+                if (i.underwear && d.stripped.includes(i.id)) i.carried = true;
+            });
+        d.bare = false;
+        d.stripped = [];
+    }
     const c = context();
     d.notice = byUser && id ? { at: c?.chat?.length || 0, chat: String(c?.getCurrentChatId?.() ?? '') } : null;
     save();
@@ -291,16 +299,38 @@ export function wear(id, byUser = true) {
 }
 
 // Takes off the outfit and all underwear. Accessories stay as they are.
-export function wearNothing() {
+// byUser = false is the model undressing the character on its own: no reaction hint, and the
+// underwear that came off is remembered so it goes back on when the character dresses again.
+export function wearNothing(byUser = true) {
     const d = data();
     const c = context();
+    const hadUnder = underwearOn(d);
     d.worn = '';
     d.items.forEach((i) => {
         if (i.underwear) i.carried = false;
     });
     d.bare = true;
-    d.notice = { at: c?.chat?.length || 0, chat: String(c?.getCurrentChatId?.() ?? '') };
+    d.stripped = byUser ? [] : hadUnder.length ? hadUnder : d.stripped || [];
+    d.notice = byUser ? { at: c?.chat?.length || 0, chat: String(c?.getCurrentChatId?.() ?? '') } : null;
     save();
+    return true;
+}
+
+export const underwearOn = (d = data()) => d.items.filter((i) => i.underwear && i.carried).map((i) => i.id);
+
+// Puts back exactly what was on at the time of the snapshot (used when a reply is discarded).
+export function restoreState(s) {
+    const d = data();
+    if (!s || typeof s !== 'object') return false;
+    d.worn = d.outfits.some((o) => o.id === s.worn) ? s.worn : '';
+    d.items.forEach((i) => {
+        if (i.underwear) i.carried = Array.isArray(s.under) && s.under.includes(i.id);
+    });
+    d.bare = !!s.bare && !d.worn && !underwearOn(d).length;
+    d.stripped = [];
+    d.notice = null;
+    save();
+    return true;
 }
 
 export function addHistory(type, item, who, note = '', look = '', date = '') {

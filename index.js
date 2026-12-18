@@ -4,7 +4,7 @@
 import * as ST from '../../../../script.js';
 import { eventSource, event_types } from '../../../../script.js';
 import { context, settings, save } from './store.js';
-import { inject, stripTag, applyTag, syncWithMessage } from './prompt.js';
+import { inject, stripTag, applyTag, syncWithMessage, undoMessage } from './prompt.js';
 import { readGifts, addGifts } from './gifts.js';
 import { setupPanel, placeButton, render, reset, close } from './ui.js';
 
@@ -58,9 +58,7 @@ jQuery(() => {
         // Regenerate discards the last reply, so undo the outfit change it made.
         const chat = context()?.chat || [];
         const last = chat[chat.length - 1];
-        if (type === 'regenerate' && last && !last.is_user && typeof last.ootd_bag_base === 'string') {
-            syncWithMessage({ ootd_bag_base: last.ootd_bag_base });
-        }
+        if (type === 'regenerate' && last && !last.is_user) undoMessage(last);
         inject(type);
     });
     on(event_types.MESSAGE_SENT, () => inject());
