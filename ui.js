@@ -324,6 +324,18 @@ function quickTile(attr, label, icon, on) {
 // One line that scrolls left and right. `key` keeps its position between redraws.
 const scrollRow = (key, inner, cls = 'odb-strip') => `<div class="${cls}" data-row="${key}">${inner}</div>`;
 
+// "Outfit off" and "Nude" are not looks, so they live in a bar at the bottom edge, apart from the real outfits.
+function renderDock(d, show) {
+    const dock = root().querySelector('.odb-dock');
+    dock.hidden = !show;
+    if (!show) return (dock.innerHTML = '');
+    const btn = (attr, label, icon, on) =>
+        `<button type="button" class="odb-dockbtn${on ? ' is-on' : ''}" ${attr} aria-pressed="${!!on}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`;
+    dock.innerHTML =
+        btn('data-quick=""', 'Outfit off', 'fa-ban', !d.worn && !d.bare) +
+        btn('data-nothing="1"', 'Nude', 'fa-circle-minus', d.bare);
+}
+
 // Tapping an outfit wears it and closes the window; underwear and accessories toggle in place.
 function renderQuick(d, body) {
     const looks = presets()
@@ -338,8 +350,6 @@ function renderQuick(d, body) {
         .sort((a, b) => b.pinned - a.pinned)
         .map((o) => quickTile(`data-quick="${o.id}"`, o.name, 'fa-shirt', d.worn === o.id))
         .join('');
-    const off = quickTile('data-quick=""', 'Outfit off', 'fa-ban', !d.worn && !d.bare);
-    const nude = quickTile('data-nothing="1"', 'Nude', 'fa-circle-minus', d.bare);
     const under = d.items
         .filter((i) => i.underwear)
         .map((i) => quickTile(`data-underwear="${i.id}"`, i.name, 'fa-layer-group', i.carried))
@@ -364,7 +374,7 @@ function renderQuick(d, body) {
             ? ''
             : empty('fa-shirt', 'No looks yet.') +
               `<div class="odb-foot">${button('addLook', 'Add look', 'fa-plus', '', 'is-main is-grow')}</div>`) +
-        section('fits', 'Outfits', scrollRow('fits', outfits + off + nude)) +
+        section('fits', 'Outfits', scrollRow('fits', outfits)) +
         (under ? section('underQuick', 'Underwear', scrollRow('under', under)) : '') +
         section('accQuick', 'Accessories', scrollRow('accessories', accessories + addAccessory));
 }
@@ -391,6 +401,7 @@ export function render() {
     el.querySelector('.odb-now').textContent =
         `${worn ? 'Wearing ' + worn.name : d.bare ? 'Nude' : 'No look on'} · ${carried} in bag`;
 
+    renderDock(d, !view.edit && view.tab === 'quick');
     if (view.edit) {
         body.innerHTML = formHtml();
         return restore();
@@ -700,6 +711,7 @@ function build() {
         </header>
         <nav class="odb-tabs"></nav>
         <div class="odb-body"></div>
+        <div class="odb-dock" hidden></div>
     </div>`;
     document.body.appendChild(el);
     el.addEventListener('click', (e) => {

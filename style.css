@@ -463,6 +463,35 @@
     font-size: 0.85em;
 }
 
+/* bottom bar on Quick Fit: Outfit off / Nude, kept apart from the real outfits */
+#odb-window .odb-dock {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    margin: 0 -14px;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--odb-line);
+    background: var(--odb-base);
+}
+#odb-window .odb-dock[hidden] {
+    display: none;
+}
+#odb-window .odb-dockbtn {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 0.92em;
+}
+#odb-window .odb-dockbtn.is-on {
+    background: var(--odb-tint);
+    border-color: var(--odb-accent);
+    font-weight: 600;
+}
+
 /* fold / unfold */
 #odb-window .odb-sec {
     display: flex;
