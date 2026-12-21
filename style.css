@@ -179,6 +179,10 @@
     color: var(--odb-base);
     font-weight: 600;
 }
+/* icons take the button's text colour, whatever the theme says */
+#odb-window button i {
+    color: inherit !important;
+}
 #odb-window .odb-btn.is-main:hover {
     filter: brightness(1.08);
 }
