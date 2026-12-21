@@ -547,7 +547,7 @@ export function render() {
         tools = `<div class="odb-foot">${button('add', 'Add look', 'fa-plus', '', 'is-main is-grow')}${button('random', 'Shuffle', 'fa-shuffle')}</div>
             ${sortBar('outfit')}`;
     } else if (view.tab === 'history') {
-        tools = `<div class="odb-foot">${button('addLog', 'Add entry', 'fa-plus', '', 'is-main is-grow')}</div>${sortBar('history')}`;
+        tools = `<div class="odb-foot">${button('addLog', 'Add entry', 'fa-plus', '', 'is-main is-grow')}${button('toggleGifts', settings().gifts ? 'Auto gifts: On' : 'Auto gifts: Off', settings().gifts ? 'fa-toggle-on' : 'fa-toggle-off')}</div>${sortBar('history')}`;
     } else if (view.tab === 'items') {
         tools = `<div class="odb-foot">${button('add', 'Pack item', 'fa-plus', '', 'is-main is-grow')}${button('receive', 'Got a gift', 'fa-gift')}${iconButton('scan', 'Scan chat for gifts', 'fa-magnifying-glass')}</div>${sortBar('item')}`;
     }
@@ -707,6 +707,12 @@ function act(name, id) {
         render();
     };
 
+    if (name === 'toggleGifts') {
+        settings().gifts = !settings().gifts;
+        const box = document.querySelector('#odb-panel [data-setting="gifts"]');
+        if (box) box.checked = settings().gifts; // keep the settings drawer in step
+        return commit();
+    }
     if (name === 'peek') {
         view.peek = view.peek === id ? '' : id;
         return render();
