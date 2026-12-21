@@ -56,8 +56,13 @@ const CATEGORIES = [
     'Fantasy',
     'Other',
 ];
+const SORTS = [
+    ['name', 'Name (A-Z)'],
+    ['tag', 'Tag (A-Z)'],
+    ['old', 'Oldest first'],
+    ['new', 'Newest first'],
+];
 const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set(['looks', 'underQuick']), peek: '' };
-
 
 /* ===== ICONS: one outline set so everything matches (24px grid, drawn with currentColor) ===== */
 const ICONS = {
@@ -100,6 +105,32 @@ const iconButton = (act, label, icon, id = '', cls = '') =>
 const tile = (icon) => `<span class="odb-thumb">${ico(icon)}</span>`;
 const pill = (label, cls = '') => (label ? `<span class="odb-pill ${cls}">${esc(label)}</span>` : '');
 const empty = (icon, label) => `<div class="odb-empty">${ico(icon)}<p>${label}</p></div>`;
+
+// Only outfits have a tag (their category); every other list falls back to name order.
+const sortKey = (kind) => (settings().sort === 'tag' && kind !== 'outfit' ? 'name' : settings().sort);
+const byText = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+
+// Lists are stored oldest first (the diary is stored newest first), so the position is the age.
+function sortList(list, kind) {
+    const age = new Map(list.map((x, n) => [x, kind === 'history' ? -n : n]));
+    const label = (x) => x.name ?? x.item;
+    const tag = (x) => x.category || '';
+    const order = {
+        name: (a, b) => byText(label(a), label(b)),
+        tag: (a, b) => !tag(a) - !tag(b) || byText(tag(a), tag(b)) || byText(label(a), label(b)),
+        old: (a, b) => age.get(a) - age.get(b),
+        new: (a, b) => age.get(b) - age.get(a),
+    }[sortKey(kind)];
+    return [...list].sort(order);
+}
+
+function sortBar(kind) {
+    const now = sortKey(kind);
+    const options = SORTS.filter(([v]) => v !== 'tag' || kind === 'outfit')
+        .map(([v, l]) => `<option value="${v}"${v === now ? ' selected' : ''}>${l}</option>`)
+        .join('');
+    return `<label class="odb-sortbar"><span>Sort</span><select class="text_pole odb-sort" name="odb-sort">${options}</select></label>`;
+}
 
 // Put text into the chat box, exactly as written. The person edits and sends it.
 function toChat(message) {
@@ -181,9 +212,10 @@ function matches(x) {
 }
 
 function visibleOutfits(d) {
-    return d.outfits
-        .filter((o) => (!view.category || o.category === view.category) && matches(o))
-        .sort((a, b) => b.pinned - a.pinned);
+    return sortList(
+        d.outfits.filter((o) => (!view.category || o.category === view.category) && matches(o)),
+        'outfit',
+    ).sort((a, b) => b.pinned - a.pinned);
 }
 
 function accessoryCard(i) {
@@ -207,12 +239,16 @@ function closetHtml(d) {
     const outfits = visibleOutfits(d)
         .map((o) => outfitCard(o, o.id === d.worn))
         .join('');
-    const acc = d.items
-        .filter((i) => i.accessory && matches(i))
+    const acc = sortList(
+        d.items.filter((i) => i.accessory && matches(i)),
+        'accessory',
+    )
         .map(accessoryCard)
         .join('');
-    const und = d.items
-        .filter((i) => i.underwear && matches(i))
+    const und = sortList(
+        d.items.filter((i) => i.underwear && matches(i)),
+        'underwear',
+    )
         .map(accessoryCard)
         .join('');
     const none =
@@ -236,7 +272,10 @@ function listHtml(d) {
             ${iconButton('editLog', 'Edit entry', 'fa-pen', h.id)}
             ${iconButton('deleteLog', 'Delete entry', 'fa-trash', h.id, 'is-danger')}</article>`;
         const group = (type, label) => {
-            const rows = d.history.filter((h) => h.type === type);
+            const rows = sortList(
+                d.history.filter((h) => h.type === type),
+                'history',
+            );
             return rows.length ? section(type, `${label} (${rows.length})`, rows.map(entry).join('')) : '';
         };
         return (
@@ -245,7 +284,10 @@ function listHtml(d) {
         );
     }
     if (view.tab === 'outfits') return closetHtml(d);
-    const list = d.items.filter((i) => !i.accessory && !i.underwear && matches(i)).map(itemCard);
+    const list = sortList(
+        d.items.filter((i) => !i.accessory && !i.underwear && matches(i)),
+        'item',
+    ).map(itemCard);
     if (list.length) return list.join('');
     if (view.query || view.category) return empty('search', 'No matches');
     return empty('bag', 'Your bag is empty.');
@@ -378,7 +420,7 @@ function renderQuick(d, body) {
         )
         .join('');
 
-    const outfits = [...d.outfits]
+    const outfits = sortList(d.outfits, 'outfit')
         .sort((a, b) => b.pinned - a.pinned)
         .map(
             (o) => `<div class="odb-qwrap">${quickTile(`data-quick="${o.id}" title="${esc(o.desc || o.name)}"`, o.name, 'outfit', d.worn === o.id)}
@@ -440,7 +482,7 @@ function renderQuick(d, body) {
             ? ''
             : empty('outfit', 'No looks yet.') +
               `<div class="odb-foot">${button('addLook', 'Add look', 'fa-plus', '', 'is-main is-grow')}</div>`) +
-        section('fits', 'Outfits', scrollRow('fits', outfits) + peek) +
+        section('fits', 'Outfits', sortBar('outfit') + scrollRow('fits', outfits) + peek) +
         section('accQuick', 'Accessories', scrollRow('accessories', accessories + addAccessory)) +
         (under ? section('underQuick', 'Underwear', scrollRow('under', under)) : '') +
         (looks ? section('looks', 'My Looks', scrollRow('looks', looks, 'odb-presets')) : '');
@@ -484,11 +526,12 @@ export function render() {
         const cats = [...new Set(d.outfits.map((o) => o.category).filter(Boolean))];
         if (view.category && !cats.includes(view.category)) view.category = '';
         tools = `<div class="odb-foot">${button('add', 'Add look', 'fa-plus', '', 'is-main is-grow')}${button('random', 'Shuffle', 'fa-shuffle')}</div>
+            ${sortBar('outfit')}
             ${scrollRow('filters', ['', ...cats].map((c) => `<button type="button" class="odb-chip${view.category === c ? ' is-on' : ''}" data-cat="${esc(c)}">${esc(c || 'All')}</button>`).join(''), 'odb-chips')}`;
     } else if (view.tab === 'history') {
-        tools = `<div class="odb-foot">${button('addLog', 'Add entry', 'fa-plus', '', 'is-main is-grow')}</div>`;
+        tools = `<div class="odb-foot">${button('addLog', 'Add entry', 'fa-plus', '', 'is-main is-grow')}</div>${sortBar('history')}`;
     } else if (view.tab === 'items') {
-        tools = `<div class="odb-foot">${button('add', 'Pack item', 'fa-plus', '', 'is-main is-grow')}${button('receive', 'Got a gift', 'fa-gift')}${iconButton('scan', 'Scan chat for gifts', 'fa-magnifying-glass')}</div>`;
+        tools = `<div class="odb-foot">${button('add', 'Pack item', 'fa-plus', '', 'is-main is-grow')}${button('receive', 'Got a gift', 'fa-gift')}${iconButton('scan', 'Scan chat for gifts', 'fa-magnifying-glass')}</div>${sortBar('item')}`;
     }
     const search =
         view.tab === 'history'
@@ -835,6 +878,13 @@ function build() {
         if (!e.target.classList.contains('odb-search')) return;
         view.query = e.target.value;
         el.querySelector('.odb-list').innerHTML = listHtml(data());
+    });
+    // The sort choice is saved, so every list keeps it the next time the window opens.
+    el.addEventListener('change', (e) => {
+        if (!e.target.classList.contains('odb-sort')) return;
+        settings().sort = e.target.value;
+        save();
+        render();
     });
     // A sideways swipe here must not reach SillyTavern, which would swipe the chat message.
     el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });

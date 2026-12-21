@@ -54,6 +54,7 @@ export function settings() {
     const s = (extension_settings[ID] ||= {});
     for (const k of ['enabled', 'autoTag']) if (typeof s[k] !== 'boolean') s[k] = true;
     s.send = s.notice = s.gifts = true; // always on, no switch
+    if (!['name', 'tag', 'old', 'new'].includes(s.sort)) s.sort = 'old'; // how lists are ordered
     if (!s.chars || typeof s.chars !== 'object') s.chars = {};
     return s;
 }
