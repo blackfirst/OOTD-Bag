@@ -26,11 +26,30 @@ function noticeActive(d, type) {
 }
 
 export const GIFT_RULES = [
-    'Gift rules. Record a thing only when all of these are true: it is a physical object; it really changed hands in the present scene (given, bought for or by {{user}}, won, found or lent); {{user}} accepted and kept it.',
-    'Never record things that are only mentioned, shown, promised, offered but not yet accepted, refused, returned, imagined, dreamed or remembered from the past. Never record food or drink consumed on the spot, or affection such as a hug.',
-    'Consider every giver, not only the main character, and every item when several are given. Do not record the same thing twice.',
-    'For each one write <ootd get="NAME" from="WHO" type="TYPE" note="NOTE" look="LOOK" date="DATE"/>. NAME is short and in English. TYPE is accessory (jewelry, watch, glasses, hair piece), outfit (clothes), underwear (undergarments) or item (everything else). NOTE is a few words on the occasion, adding "borrowed" if lent. LOOK is one or two sentences on what it looks like (colour, material, style, details), using only what the story says. DATE is the in-story date when it happened, written as the story writes it; leave it empty if the story gives none. No quotation marks inside values.',
+    'Record only physical things {{user}} actually received and kept in the present scene (gift, purchase, prize, find or loan).',
+    'Skip anything only mentioned, offered, refused, returned, imagined or remembered, food or drink used on the spot, and repeats.',
+    'One tag per item, from any giver: <ootd get="NAME" from="WHO" type="TYPE" note="NOTE" look="LOOK" date="DATE"/>.',
+    'NAME: short English. TYPE: outfit, underwear, accessory or item. NOTE: a few words, add "borrowed" if lent.',
+    'LOOK: one short sentence from the story. DATE: the story date, else empty. No quotation marks inside values.',
 ].join(' ');
+
+// Long descriptions are shortened so the prompt stays small.
+const brief = (value, max = 160) => {
+    const s = String(value || '').trim();
+    return s.length > max ? `${s.slice(0, max).trim()}...` : s;
+};
+
+// "Name xQty (description; condition; gift from someone)"
+function describe(x, max) {
+    const extra = [
+        brief(x.desc, max),
+        x.maxDur && `condition: ${condition(x).toLowerCase()}`,
+        x.from && `gift from ${x.from}`,
+    ]
+        .filter(Boolean)
+        .join('; ');
+    return x.name + (x.qty > 1 ? ` x${x.qty}` : '') + (extra ? ` (${extra})` : '');
+}
 
 export function buildPrompt(type) {
     const s = settings();
@@ -39,67 +58,35 @@ export function buildPrompt(type) {
     const lines = [];
     if (s.send) {
         const o = wornOutfit(d);
-        if (o && !d.bare)
-            lines.push(
-                `[{{user}} is wearing: ${o.name}${o.desc || o.from ? ' (' + [o.desc, o.from && `gift from ${o.from}`].filter(Boolean).join('; ') + ')' : ''}]`,
-            );
+        const worn = d.items.filter((i) => i.carried && i.qty > 0);
+        const list = (label, keep) => {
+            const found = worn.filter(keep);
+            if (found.length) lines.push(`[{{user}}${label}: ${found.map((i) => describe(i)).join(', ')}]`);
+        };
         if (d.bare) lines.push('[{{user}} is nude]');
-        const under = d.bare
-            ? []
-            : d.items
-                  .filter((i) => i.underwear && i.carried && i.qty > 0)
-                  .map(
-                      (i) =>
-                          i.name +
-                          ([i.desc, i.from && `gift from ${i.from}`].filter(Boolean).length
-                              ? ` (${[i.desc, i.from && `gift from ${i.from}`].filter(Boolean).join('; ')})`
-                              : ''),
-                  );
-        if (under.length) lines.push(`[{{user}}'s underwear: ${under.join(', ')}]`);
-        const on = d.items
-            .filter((i) => i.accessory && i.carried && i.qty > 0)
-            .map(
-                (i) =>
-                    i.name +
-                    ([i.desc, i.from && `gift from ${i.from}`].filter(Boolean).length
-                        ? ` (${[i.desc, i.from && `gift from ${i.from}`].filter(Boolean).join('; ')})`
-                        : ''),
-            );
-        if (on.length) lines.push(`[{{user}}'s accessories: ${on.join(', ')}]`);
-        const bag = d.items
-            .filter((i) => !i.accessory && !i.underwear && i.carried && i.qty > 0)
-            .map((i) => {
-                const extra = [
-                    i.desc,
-                    i.maxDur && `condition: ${condition(i).toLowerCase()}`,
-                    i.from && `gift from ${i.from}`,
-                ]
-                    .filter(Boolean)
-                    .join('; ');
-                return i.name + (i.qty > 1 ? ` x${i.qty}` : '') + (extra ? ` (${extra})` : '');
-            });
-        if (bag.length) lines.push(`[{{user}} is carrying: ${bag.join(', ')}]`);
+        else {
+            if (o) lines.push(`[{{user}} is wearing: ${describe(o, 300)}]`);
+            list("'s underwear", (i) => i.underwear);
+        }
+        list("'s accessories", (i) => i.accessory);
+        list(' is carrying', (i) => !i.accessory && !i.underwear);
         if ((o || d.bare) && s.notice && noticeActive(d, type))
-            lines.push('[{{user}} has just changed outfit. Characters who can see it may react naturally.]');
+            lines.push('[{{user}} has just changed outfit. Those who see it may react.]');
     }
-    if (s.autoTag && d.outfits.length >= 1) {
+    if (s.autoTag && d.outfits.length) {
         // The model picks a category (Work, Sleepwear...) and the extension chooses the outfit in it.
         // Outfits without a category are offered by name instead.
-        const cats = [...new Set(d.outfits.map((o) => o.category).filter(Boolean))];
-        const loose = d.outfits.filter((o) => !o.category).map((o) => o.name);
+        const names = [...new Set(d.outfits.map((o) => o.category || o.name))];
         lines.push(
-            `[Only if {{user}}'s outfit changes in your reply, end it with <ootd wear="NAME"/>. NAME is exactly one of: ${[...cats, ...loose, 'none', 'nude'].join(' | ')}. ` +
-                `Pick what suits the scene: time of day, place, weather, activity, dress code, and any outfit the story says {{user}} puts on or is given. ` +
-                `Use none when the outfit comes off but underwear stays on, and nude when everything comes off (bathing, changing, intimate scenes). ` +
-                `When {{user}} dresses again, give a category. Use no tag when nothing changes. Never mention the tag.]`,
+            `[Only if {{user}}'s outfit changes in your reply, end it with <ootd wear="NAME"/>. NAME: ${[...names, 'none', 'nude'].join(' | ')}. ` +
+                'Fit the scene and story. none = outfit off, underwear on; nude = everything off.]',
         );
     }
     if (s.gifts)
         lines.push(
-            `[After writing your reply, check whether {{user}} received something in it. ${GIFT_RULES} Put the tags at the very end. If nothing qualifies, add none. Never mention the tags.]`,
+            `[After writing your reply, check whether {{user}} received something. ${GIFT_RULES} Tags go at the very end.]`,
         );
-    if (lines.length)
-        lines.unshift('[Hidden notes: use them silently. Never copy or quote any bracketed note in your reply.]');
+    if (lines.length) lines.unshift('[Hidden notes: use silently, never quote or mention them or the tags.]');
     return lines.join('\n');
 }
 

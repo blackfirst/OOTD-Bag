@@ -52,8 +52,8 @@ export const cleanName = (v) =>
 
 export function settings() {
     const s = (extension_settings[ID] ||= {});
-    for (const k of ['enabled', 'autoTag']) if (typeof s[k] !== 'boolean') s[k] = true;
-    s.send = s.notice = s.gifts = true; // always on, no switch
+    for (const k of ['enabled', 'autoTag', 'gifts']) if (typeof s[k] !== 'boolean') s[k] = true;
+    s.send = s.notice = true; // always on, no switch
     if (s.sort === 'name') s.sort = 'az'; // saved by an earlier version
     if (!['az', 'za', 'tag', 'old', 'new'].includes(s.sort)) s.sort = 'old'; // how lists are ordered
     if (!s.chars || typeof s.chars !== 'object') s.chars = {};
@@ -137,6 +137,9 @@ export function normalize(raw) {
             ch: text(h.ch, 200),
         }));
     if (!d.outfits.some((o) => o.id === d.worn)) d.worn = '';
+    // Only one piece of underwear can be on.
+    const under = d.items.find((i) => i.underwear && i.carried);
+    if (under) keepOneUnderwear(d, under.id);
     // "Nude" only holds while no outfit and no underwear is on.
     d.bare = !!d.bare && !d.worn && !d.items.some((i) => i.underwear && i.carried);
     if (!d.notice || typeof d.notice !== 'object') d.notice = null;
@@ -337,6 +340,12 @@ export function wearNothing(byUser = true) {
     d.notice = byUser ? { at: c?.chat?.length || 0, chat: String(c?.getCurrentChatId?.() ?? '') } : null;
     save();
     return true;
+}
+
+export function keepOneUnderwear(d, id) {
+    d.items.forEach((i) => {
+        if (i.underwear && i.id !== id) i.carried = false;
+    });
 }
 
 export const underwearOn = (d = data()) => d.items.filter((i) => i.underwear && i.carried).map((i) => i.id);

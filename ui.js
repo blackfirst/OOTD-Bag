@@ -20,6 +20,7 @@ import {
     applyPreset,
     condition,
     wearNothing,
+    keepOneUnderwear,
 } from './store.js';
 import { inject } from './prompt.js';
 import { scanChat } from './gifts.js';
@@ -605,6 +606,7 @@ function submit(form) {
     const at = list.findIndex((x) => x.id === entry.id);
     if (at < 0) list.push(entry);
     else list[at] = entry;
+    if (entry.underwear && entry.carried) keepOneUnderwear(data(), entry.id);
     if (kind === 'gift' || (entry.from && !value.from))
         addHistory('receive', name, entry.from || charName(), entry.occasion, entry.desc);
     normalize(data());
@@ -671,7 +673,10 @@ function toggleUnderwear(id) {
     const x = d.items.find((i) => i.id === id && i.underwear);
     if (!x) return;
     x.carried = !x.carried;
-    if (x.carried) d.bare = false;
+    if (x.carried) {
+        keepOneUnderwear(d, x.id);
+        d.bare = false;
+    }
     commit();
 }
 
@@ -797,7 +802,10 @@ function act(name, id) {
     else if (name === 'pin') x.pinned = !x.pinned;
     else if (name === 'carry') {
         x.carried = !x.carried;
-        if (x.underwear && x.carried) d.bare = false;
+        if (x.underwear && x.carried) {
+            keepOneUnderwear(d, x.id);
+            d.bare = false;
+        }
     } else if (name === 'copy') {
         let n = 2;
         while (d.outfits.some((o) => o.name === `${x.name} ${n}`)) n++;
@@ -997,6 +1005,7 @@ export function setupPanel(tries = 0) {
             <div class="odb-opts">
                 ${toggle('enabled', 'Enable')}
                 ${toggle('autoTag', 'Model can change outfits')}
+                ${toggle('gifts', 'Detect gifts automatically')}
             </div>
             ${action('open', 'Open wardrobe', 'fa-bag-shopping')}
             <div class="odb-backup">${action('export', 'Back up', 'fa-download')}${action('import', 'Restore', 'fa-upload')}</div>
