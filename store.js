@@ -54,7 +54,8 @@ export function settings() {
     const s = (extension_settings[ID] ||= {});
     for (const k of ['enabled', 'autoTag']) if (typeof s[k] !== 'boolean') s[k] = true;
     s.send = s.notice = s.gifts = true; // always on, no switch
-    if (!['name', 'tag', 'old', 'new'].includes(s.sort)) s.sort = 'old'; // how lists are ordered
+    if (s.sort === 'name') s.sort = 'az'; // saved by an earlier version
+    if (!['az', 'za', 'tag', 'old', 'new'].includes(s.sort)) s.sort = 'old'; // how lists are ordered
     if (!s.chars || typeof s.chars !== 'object') s.chars = {};
     return s;
 }
@@ -301,7 +302,8 @@ export function wear(id, byUser = true, linked = true) {
     // Taking an outfit off leaves accessories as they are, like before.
     if (linked && next) {
         const accessory = (aid) => d.items.find((i) => i.id === aid && i.accessory);
-        for (const aid of before?.acc || []) if (!next.acc.includes(aid) && accessory(aid)) accessory(aid).carried = false;
+        for (const aid of before?.acc || [])
+            if (!next.acc.includes(aid) && accessory(aid)) accessory(aid).carried = false;
         for (const aid of next.acc) if (accessory(aid)) accessory(aid).carried = true;
     }
     if (id) {

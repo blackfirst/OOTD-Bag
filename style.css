@@ -38,6 +38,11 @@
     color: var(--odb-text);
     font-size: 15px;
     line-height: 1.4;
+    --odb-r-sheet: 28px;
+    --odb-r-btn: 14px;
+    --odb-r-field: 14px;
+    --odb-r-box: 16px;
+    --odb-r-pill: 999px;
 }
 #odb-window[data-tone='light'] {
     --odb-fallback: #fbfafc;
@@ -54,11 +59,6 @@
 #odb-window * {
     box-sizing: border-box;
 }
-@media (min-width: 700px) {
-    #odb-window {
-        align-items: center;
-    }
-}
 
 /* ===== 2. SHEET AND HEADER ===== */
 #odb-window .odb-sheet {
@@ -69,10 +69,11 @@
     height: min(720px, 90dvh);
     padding: 18px 16px 0;
     border: 1px solid var(--odb-hair);
-    border-radius: 28px 28px 0 0;
     background: var(--odb-base);
     box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.4);
     animation: odb-rise 0.22s ease-out;
+    border-radius: var(--odb-r-sheet) var(--odb-r-sheet) 0 0 !important;
+    overflow: hidden;
 }
 @keyframes odb-rise {
     from {
@@ -81,8 +82,11 @@
     }
 }
 @media (min-width: 700px) {
+    #odb-window {
+        align-items: center;
+    }
     #odb-window .odb-sheet {
-        border-radius: 28px;
+        border-radius: var(--odb-r-sheet) !important;
     }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -102,7 +106,6 @@
     flex: none;
     width: 40px;
     height: 40px;
-    border-radius: 14px;
     background: color-mix(in srgb, var(--odb-accent) 14%, transparent);
     color: var(--odb-accent);
     font-size: 1.2em;
@@ -134,7 +137,6 @@
     cursor: pointer;
     background: var(--odb-soft);
     border: 1px solid var(--odb-hair);
-    border-radius: 12px;
     transition:
         background-color 0.15s,
         border-color 0.15s,
@@ -193,7 +195,6 @@
     width: 36px;
     min-height: 36px;
     border-color: transparent;
-    border-radius: 50%;
 }
 
 /* ===== 4. TABS AND CHIPS ===== */
@@ -201,7 +202,6 @@
     display: flex;
     gap: 2px;
     padding: 3px;
-    border-radius: 14px;
     background: var(--odb-soft);
 }
 #odb-window .odb-tab {
@@ -212,7 +212,6 @@
     gap: 6px;
     padding: 9px 4px;
     border: 0;
-    border-radius: 11px;
     background: none;
     font-size: 0.84em;
     opacity: 0.6;
@@ -246,7 +245,6 @@
     flex: none;
     padding: 5px 14px;
     border-color: transparent;
-    border-radius: 999px;
     font-size: 0.88em;
 }
 
@@ -375,7 +373,6 @@
     gap: 8px;
     padding: 10px 12px;
     border: 1px solid transparent;
-    border-radius: var(--odb-radius);
     background: var(--odb-soft);
 }
 #odb-window .odb-card.is-on {
@@ -392,7 +389,6 @@
     flex: none;
     width: 44px;
     height: 44px;
-    border-radius: 12px;
     background: color-mix(in srgb, var(--odb-accent) 13%, transparent);
     color: var(--odb-accent);
     font-size: 1em;
@@ -422,7 +418,6 @@
 #odb-window .odb-pill {
     padding: 1px 8px;
     border: 0;
-    border-radius: 999px;
     background: color-mix(in srgb, var(--odb-text) 9%, transparent);
     font-size: 0.72em;
 }
@@ -495,7 +490,6 @@
     color: inherit;
     background: color-mix(in srgb, var(--odb-text) 7%, transparent);
     border: 1px solid transparent;
-    border-radius: 12px;
 }
 #odb-window .text_pole:focus {
     border-color: var(--odb-accent);
@@ -537,7 +531,6 @@
     margin: 0;
     padding: 10px 12px;
     border: 1px solid var(--odb-hair);
-    border-radius: 12px;
     text-align: left;
 }
 #odb-window .odb-linkbox legend {
@@ -571,9 +564,9 @@
     height: 22px;
     margin: 0;
     border: 0;
-    border-radius: 999px;
     background: color-mix(in srgb, var(--odb-text) 18%, transparent);
     cursor: pointer;
+    border-radius: var(--odb-r-pill) !important;
 }
 #odb-window .odb-switch input::before {
     content: none;
@@ -585,9 +578,9 @@
     left: 3px;
     width: 16px;
     height: 16px;
-    border-radius: 50%;
     background: var(--odb-text);
     transition: transform 0.18s;
+    border-radius: 50% !important;
 }
 #odb-window .odb-switch input:checked {
     background: var(--odb-accent);
@@ -617,7 +610,6 @@
     gap: 6px;
     padding: 12px 14px;
     border: 0;
-    border-radius: 18px;
     background: color-mix(in srgb, var(--odb-accent) 13%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--odb-accent) 35%, transparent);
 }
@@ -675,7 +667,7 @@
     min-width: 0;
     padding: 10px 6px;
     border-color: var(--odb-hair);
-    border-radius: 16px;
+    border-radius: var(--odb-r-box) !important;
 }
 #odb-window button.odb-quick.is-on {
     border-color: transparent;
@@ -719,7 +711,6 @@
     height: 26px;
     padding: 0;
     border: 0;
-    border-radius: 999px;
     background: transparent;
     color: var(--odb-text);
     font-size: 0.95em;
@@ -777,6 +768,7 @@
     font-size: calc(var(--bottomFormBlockSize, 36px) * 0.5);
     cursor: pointer;
     opacity: 0.8;
+    border-radius: 50% !important;
 }
 
 /* ===== 12. EXTENSION SETTINGS DRAWER (!important: SillyTavern styles checkboxes globally) ===== */
@@ -791,7 +783,7 @@
     margin: 6px 0 10px;
     padding: 2px 14px;
     border: 1px solid var(--odb-line);
-    border-radius: 16px;
+    border-radius: var(--odb-r-box) !important;
 }
 #odb-panel .odb-opt {
     display: flex;
@@ -855,7 +847,7 @@
     cursor: pointer;
     background: transparent;
     border: 1px solid var(--odb-line);
-    border-radius: 999px;
+    border-radius: var(--odb-r-pill) !important;
 }
 #odb-panel .odb-act[data-panel='open'] {
     border-color: var(--odb-accent);
@@ -871,22 +863,6 @@
 /* ===== 13. ROUND SHAPES IN EVERY THEME =====
  * Some SillyTavern themes force square corners on buttons, inputs and boxes.
  * These rules sit last and use !important so the rounded look survives any theme. */
-#odb-window {
-    --odb-r-sheet: 28px;
-    --odb-r-btn: 14px;
-    --odb-r-field: 14px;
-    --odb-r-box: 16px;
-    --odb-r-pill: 999px;
-}
-#odb-window .odb-sheet {
-    border-radius: var(--odb-r-sheet) var(--odb-r-sheet) 0 0 !important;
-    overflow: hidden;
-}
-@media (min-width: 700px) {
-    #odb-window .odb-sheet {
-        border-radius: var(--odb-r-sheet) !important;
-    }
-}
 #odb-window .odb-logo,
 #odb-window .odb-tabs,
 #odb-window .odb-thumb {
@@ -905,9 +881,6 @@
 #odb-window .odb-fold {
     border-radius: var(--odb-r-btn) !important;
 }
-#odb-window button.odb-quick {
-    border-radius: var(--odb-r-box) !important;
-}
 #odb-window .text_pole,
 #odb-window input[type='search'],
 #odb-window input[type='text'],
@@ -924,21 +897,5 @@
 }
 #odb-window header .odb-icon,
 #odb-window button.odb-icon.odb-close {
-    border-radius: 50% !important;
-}
-#odb-window .odb-switch input {
-    border-radius: var(--odb-r-pill) !important;
-}
-#odb-window .odb-switch input::after {
-    border-radius: 50% !important;
-}
-#odb-panel .odb-act,
-#odb-panel .odb-opts {
-    border-radius: var(--odb-r-box) !important;
-}
-#odb-panel .odb-act {
-    border-radius: var(--odb-r-pill) !important;
-}
-#odb-button {
     border-radius: 50% !important;
 }

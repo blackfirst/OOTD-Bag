@@ -57,7 +57,8 @@ const CATEGORIES = [
     'Other',
 ];
 const SORTS = [
-    ['name', 'Name'],
+    ['az', 'A-Z'],
+    ['za', 'Z-A'],
     ['tag', 'Tag'],
     ['old', 'Oldest'],
     ['new', 'Newest'],
@@ -105,7 +106,7 @@ const pill = (label, cls = '') => (label ? `<span class="odb-pill ${cls}">${esc(
 const empty = (icon, label) => `<div class="odb-empty">${ico(icon)}<p>${label}</p></div>`;
 
 // Only outfits have a tag (their category); every other list falls back to name order.
-const sortKey = (kind) => (settings().sort === 'tag' && kind !== 'outfit' ? 'name' : settings().sort);
+const sortKey = (kind) => (settings().sort === 'tag' && kind !== 'outfit' ? 'az' : settings().sort);
 const byText = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 
 // Lists are stored oldest first (the diary is stored newest first), so the position is the age.
@@ -114,13 +115,23 @@ function sortList(list, kind) {
     const label = (x) => x.name ?? x.item;
     const tag = (x) => x.category || '';
     const order = {
-        name: (a, b) => byText(label(a), label(b)),
+        az: (a, b) => byText(label(a), label(b)),
+        za: (a, b) => byText(label(b), label(a)),
         tag: (a, b) => !tag(a) - !tag(b) || byText(tag(a), tag(b)) || byText(label(a), label(b)),
         old: (a, b) => age.get(a) - age.get(b),
         new: (a, b) => age.get(b) - age.get(a),
     }[sortKey(kind)];
     return [...list].sort(order);
 }
+
+// Plain text chips (categories) follow A-Z and Z-A, and keep their own order otherwise.
+function sortNames(names) {
+    const way = { az: 1, za: -1 }[settings().sort];
+    return way ? [...names].sort((a, b) => way * byText(a, b)) : names;
+}
+
+// Pinned outfits always stay first, in the chosen order.
+const sortOutfits = (list) => sortList(list, 'outfit').sort((a, b) => b.pinned - a.pinned);
 
 function sortBar(kind) {
     const now = sortKey(kind);
@@ -213,10 +224,7 @@ function matches(x) {
 }
 
 function visibleOutfits(d) {
-    return sortList(
-        d.outfits.filter((o) => (!view.category || o.category === view.category) && matches(o)),
-        'outfit',
-    ).sort((a, b) => b.pinned - a.pinned);
+    return sortOutfits(d.outfits.filter((o) => (!view.category || o.category === view.category) && matches(o)));
 }
 
 function accessoryCard(i) {
@@ -334,7 +342,10 @@ function diaryFormHtml(v) {
 
 // Accessories that go on together with an outfit.
 function pairedAccessoriesHtml(v) {
-    const accs = data().items.filter((i) => i.accessory);
+    const accs = sortList(
+        data().items.filter((i) => i.accessory),
+        'accessory',
+    );
     if (!accs.length) return `<p class="odb-desc">Add an accessory first, then you can pair it with this outfit.</p>`;
     const on = new Set(v.acc || []);
     return `<fieldset class="odb-linkbox"><legend>Goes with (worn automatically with this outfit)</legend>${accs
@@ -359,10 +370,12 @@ function formHtml() {
             field('category', 'Category (tap one below or type your own)', v.category) +
             scrollRow(
                 'categories',
-                CATEGORIES.map(
-                    (c) =>
-                        `<button type="button" class="odb-chip${v.category === c ? ' is-on' : ''}" data-pick="${c}">${c}</button>`,
-                ).join(''),
+                sortNames(CATEGORIES)
+                    .map(
+                        (c) =>
+                            `<button type="button" class="odb-chip${v.category === c ? ' is-on' : ''}" data-pick="${c}">${c}</button>`,
+                    )
+                    .join(''),
                 'odb-chips',
             ) +
             field('from', 'Given by (leave empty if not a gift)', v.from) +
@@ -413,7 +426,7 @@ function renderDock(d, show) {
 
 // Tapping an outfit wears it and closes the window; underwear and accessories toggle in place.
 function renderQuick(d, body) {
-    const looks = presets()
+    const looks = sortList(presets(), 'look')
         .map(
             (p) => `<span class="odb-preset">
         <button type="button" class="odb-chip" data-act="usePreset" data-id="${p.id}">${esc(p.name)}</button>
@@ -421,14 +434,19 @@ function renderQuick(d, body) {
         )
         .join('');
 
-    const outfits = sortList(d.outfits, 'outfit')
-        .sort((a, b) => b.pinned - a.pinned)
+    const outfits = sortOutfits(d.outfits)
         .map(
-            (o) => `<div class="odb-qwrap">${quickTile(`data-quick="${o.id}" title="${esc(o.desc || o.name)}"`, o.name, 'outfit', d.worn === o.id)}
+            (
+                o,
+            ) => `<div class="odb-qwrap">${quickTile(`data-quick="${o.id}" title="${esc(o.desc || o.name)}"`, o.name, 'outfit', d.worn === o.id)}
             <button type="button" class="odb-peekbtn${view.peek === o.id ? ' is-on' : ''}" data-act="peek" data-id="${o.id}" title="What does it look like?" aria-label="What does ${esc(o.name)} look like?" aria-pressed="${view.peek === o.id}"><i class="fa-solid fa-circle-info"></i></button></div>`,
         )
         .join('');
-    const pairedOf = (o) => (o.acc || []).map((id) => d.items.find((i) => i.id === id && i.accessory)).filter(Boolean);
+    const pairedOf = (o) =>
+        sortList(
+            (o.acc || []).map((id) => d.items.find((i) => i.id === id && i.accessory)).filter(Boolean),
+            'accessory',
+        );
     const peeked = d.outfits.find((o) => o.id === view.peek);
     const peek = peeked
         ? `<article class="odb-card odb-peek">
@@ -437,7 +455,13 @@ function renderQuick(d, body) {
                     <div class="odb-pills">${d.worn === peeked.id ? pill('Wearing', 'is-accent') : ''}${pill(peeked.category)}${peeked.from ? pill('From ' + peeked.from) : ''}</div></div>
                 ${iconButton('peek', 'Close preview', 'fa-xmark', peeked.id)}</div>
             <p class="odb-desc">${peeked.desc ? esc(peeked.desc) : 'No description yet. Tap Edit and write what it looks like.'}</p>
-            ${pairedOf(peeked).length ? `<div class="odb-pills"><span class="odb-pill">Goes with</span>${pairedOf(peeked).map((a) => pill(a.name, 'is-accent')).join('')}</div>` : ''}
+            ${
+                pairedOf(peeked).length
+                    ? `<div class="odb-pills"><span class="odb-pill">Goes with</span>${pairedOf(peeked)
+                          .map((a) => pill(a.name, 'is-accent'))
+                          .join('')}</div>`
+                    : ''
+            }
             <div class="odb-foot">
                 <button type="button" class="odb-btn is-main is-grow" data-quick="${peeked.id}"><i class="fa-solid fa-check"></i><span>${d.worn === peeked.id ? 'Keep wearing' : 'Wear'}</span></button>
                 ${iconButton('edit', 'Edit', 'fa-pen', peeked.id)}</div>
@@ -450,8 +474,16 @@ function renderQuick(d, body) {
 
     // What is on right now: the outfit, its description, underwear and accessories.
     const wornOutfitNow = d.outfits.find((o) => o.id === d.worn);
-    const onAcc = d.items.filter((i) => i.accessory && i.carried);
-    const onUnd = d.items.filter((i) => i.underwear && i.carried);
+    const allAcc = sortList(
+        d.items.filter((i) => i.accessory),
+        'accessory',
+    );
+    const allUnd = sortList(
+        d.items.filter((i) => i.underwear),
+        'underwear',
+    );
+    const onAcc = allAcc.filter((i) => i.carried);
+    const onUnd = allUnd.filter((i) => i.carried);
     const nowOpen = view.flipped.has('nowDesc');
     const nowLine = (icon, list) =>
         list.length
@@ -467,24 +499,21 @@ function renderQuick(d, body) {
             ${wornOutfitNow?.desc ? `<p class="odb-desc odb-nowdesc${nowOpen ? '' : ' odb-clamp'}" data-act="fold" data-id="nowDesc" title="Tap to ${nowOpen ? 'shrink' : 'read all'}">${esc(wornOutfitNow.desc)}</p>` : ''}
             ${nowLine('accessory', onAcc)}${nowLine('underwear', onUnd)}
         </article>`;
-    const under = d.items
-        .filter((i) => i.underwear)
-        .map((i) => quickTile(`data-underwear="${i.id}"`, i.name, 'underwear', i.carried))
-        .join('');
-    const accessories = d.items
-        .filter((i) => i.accessory)
+    const under = allUnd.map((i) => quickTile(`data-underwear="${i.id}"`, i.name, 'underwear', i.carried)).join('');
+    const accessories = allAcc
         .map((i) => quickTile(`data-act="carry" data-id="${i.id}"`, i.name, 'accessory', i.carried))
         .join('');
     const addUnderwear = quickTile('data-act="addUnd"', 'Add', 'plus', false).replace('odb-quick', 'odb-quick is-add');
     const addAccessory = quickTile('data-act="addAcc"', 'Add', 'plus', false).replace('odb-quick', 'odb-quick is-add');
 
     body.innerHTML =
+        sortBar('outfit') +
         nowCard +
         (d.outfits.length
             ? ''
             : empty('outfit', 'No looks yet.') +
               `<div class="odb-foot">${button('addLook', 'Add look', 'fa-plus', '', 'is-main is-grow')}</div>`) +
-        section('fits', 'Outfits', sortBar('outfit') + scrollRow('fits', outfits) + peek) +
+        section('fits', 'Outfits', scrollRow('fits', outfits) + peek) +
         section('accQuick', 'Accessories', scrollRow('accessories', accessories + addAccessory)) +
         section('underQuick', 'Underwear', scrollRow('under', under + addUnderwear)) +
         (looks ? section('looks', 'My Looks', scrollRow('looks', looks, 'odb-presets')) : '');
@@ -529,7 +558,7 @@ export function render() {
         if (view.category && !cats.includes(view.category)) view.category = '';
         tools = `<div class="odb-foot">${button('add', 'Add look', 'fa-plus', '', 'is-main is-grow')}${button('random', 'Shuffle', 'fa-shuffle')}</div>
             ${sortBar('outfit')}
-            ${scrollRow('filters', ['', ...cats].map((c) => `<button type="button" class="odb-chip${view.category === c ? ' is-on' : ''}" data-cat="${esc(c)}">${esc(c || 'All')}</button>`).join(''), 'odb-chips')}`;
+            ${scrollRow('filters', ['', ...sortNames(cats)].map((c) => `<button type="button" class="odb-chip${view.category === c ? ' is-on' : ''}" data-cat="${esc(c)}">${esc(c || 'All')}</button>`).join(''), 'odb-chips')}`;
     } else if (view.tab === 'history') {
         tools = `<div class="odb-foot">${button('addLog', 'Add entry', 'fa-plus', '', 'is-main is-grow')}</div>${sortBar('history')}`;
     } else if (view.tab === 'items') {
