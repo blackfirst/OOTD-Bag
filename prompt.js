@@ -165,7 +165,12 @@ export function applyTag(msg) {
     const hit = pickOutfit(d, value);
     if (!hit && value !== 'none' && value !== 'nude') return false;
     const before = d.worn;
-    const snap = { worn: d.worn, bare: !!d.bare, under: underwearOn(d) };
+    const snap = {
+        worn: d.worn,
+        bare: !!d.bare,
+        under: underwearOn(d),
+        acc: d.items.filter((i) => i.accessory && i.carried).map((i) => i.id),
+    };
     const changed = value === 'nude' ? wearNothing(false) : wear(hit ? hit.id : '', false);
     if (!changed) return false;
     msg.ootd_bag_base ??= before;

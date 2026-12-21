@@ -98,6 +98,10 @@ export function normalize(raw) {
         from: text(o.from, 60),
         occasion: text(o.occasion, 100),
         ch: text(o.ch, 200),
+        // accessories that go on automatically with this outfit (item ids)
+        acc: Array.isArray(o.acc)
+            ? [...new Set(o.acc.filter((x) => typeof x === 'string' && /^[a-z0-9]+$/.test(x)))].slice(0, 40)
+            : [],
     }));
     d.items = list(d.items).map((i) => ({
         id: /^[a-z0-9]+$/.test(i.id) ? i.id : uid(),
@@ -270,19 +274,35 @@ export function applyPreset(p, d = data()) {
     d.items.forEach((i) => {
         i.carried = false;
     });
-    for (const x of saved.items) (find(d.items, x) || add(d.items, x)).carried = true;
+    const idMap = new Map();
+    for (const x of saved.items) {
+        const it = find(d.items, x) || add(d.items, x);
+        it.carried = true;
+        idMap.set(x.id, it.id);
+    }
     const o = saved.outfits[0];
-    wear(o ? (find(d.outfits, o) || add(d.outfits, o)).id : '');
+    if (o) o.acc = (o.acc || []).map((a) => idMap.get(a)).filter(Boolean);
+    // The saved look already says exactly which accessories are on, so skip the automatic pairing.
+    wear(o ? (find(d.outfits, o) || add(d.outfits, o)).id : '', true, false);
     save();
 }
 
 export const wornOutfit = (d = data()) => d.outfits.find((o) => o.id === d.worn) || null;
 
 // Wear (or with '' take off). byUser = true lets the character notice the change.
-export function wear(id, byUser = true) {
+export function wear(id, byUser = true, linked = true) {
     const d = data();
     if (d.worn === id) return false;
+    const before = d.outfits.find((o) => o.id === d.worn);
+    const next = d.outfits.find((o) => o.id === id);
     d.worn = id;
+    // Changing outfit swaps the paired accessories: the old ones come off, the new ones go on.
+    // Taking an outfit off leaves accessories as they are, like before.
+    if (linked && next) {
+        const accessory = (aid) => d.items.find((i) => i.id === aid && i.accessory);
+        for (const aid of before?.acc || []) if (!next.acc.includes(aid) && accessory(aid)) accessory(aid).carried = false;
+        for (const aid of next.acc) if (accessory(aid)) accessory(aid).carried = true;
+    }
     if (id) {
         // Dressed again by the model after being undressed by it: the underwear goes back on too.
         if (!byUser && d.bare && Array.isArray(d.stripped))
@@ -326,6 +346,10 @@ export function restoreState(s) {
     d.items.forEach((i) => {
         if (i.underwear) i.carried = Array.isArray(s.under) && s.under.includes(i.id);
     });
+    if (Array.isArray(s.acc))
+        d.items.forEach((i) => {
+            if (i.accessory) i.carried = s.acc.includes(i.id);
+        });
     d.bare = !!s.bare && !d.worn && !underwearOn(d).length;
     d.stripped = [];
     d.notice = null;

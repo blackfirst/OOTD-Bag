@@ -56,7 +56,7 @@ const CATEGORIES = [
     'Fantasy',
     'Other',
 ];
-const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set() };
+const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set(), peek: '' };
 
 /* ===== 2. HELPERS ===== */
 const esc = (v) =>
@@ -271,6 +271,19 @@ function diaryFormHtml(v) {
     );
 }
 
+// Accessories that go on together with an outfit.
+function pairedAccessoriesHtml(v) {
+    const accs = data().items.filter((i) => i.accessory);
+    if (!accs.length) return `<p class="odb-desc">Add an accessory first, then you can pair it with this outfit.</p>`;
+    const on = new Set(v.acc || []);
+    return `<fieldset class="odb-linkbox"><legend>Goes with (worn automatically with this outfit)</legend>${accs
+        .map(
+            (a) =>
+                `<label class="odb-check"><input type="checkbox" name="acc" value="${esc(a.id)}" ${on.has(a.id) ? 'checked' : ''}> ${esc(a.name)}</label>`,
+        )
+        .join('')}</fieldset>`;
+}
+
 function formHtml() {
     const { kind, value: v } = view.edit;
     const check = (name, label) =>
@@ -292,7 +305,8 @@ function formHtml() {
                 'odb-chips',
             ) +
             field('from', 'Given by (leave empty if not a gift)', v.from) +
-            field('occasion', 'Occasion', v.occasion);
+            field('occasion', 'Occasion', v.occasion) +
+            pairedAccessoriesHtml(v);
     } else {
         body =
             field('odbTitle', 'Item name', v.name) +
@@ -348,8 +362,42 @@ function renderQuick(d, body) {
 
     const outfits = [...d.outfits]
         .sort((a, b) => b.pinned - a.pinned)
-        .map((o) => quickTile(`data-quick="${o.id}"`, o.name, 'fa-shirt', d.worn === o.id))
+        .map(
+            (o) => `<div class="odb-qwrap">${quickTile(`data-quick="${o.id}" title="${esc(o.desc || o.name)}"`, o.name, 'fa-shirt', d.worn === o.id)}
+            <button type="button" class="odb-peekbtn${view.peek === o.id ? ' is-on' : ''}" data-act="peek" data-id="${o.id}" title="What does it look like?" aria-label="What does ${esc(o.name)} look like?" aria-pressed="${view.peek === o.id}"><i class="fa-solid fa-circle-info"></i></button></div>`,
+        )
         .join('');
+    const pairedOf = (o) => (o.acc || []).map((id) => d.items.find((i) => i.id === id && i.accessory)).filter(Boolean);
+    const peeked = d.outfits.find((o) => o.id === view.peek);
+    const peek = peeked
+        ? `<article class="odb-card odb-peek">
+            <div class="odb-row">${tile('fa-shirt')}
+                <div class="odb-info"><b>${esc(peeked.name)}</b>
+                    <div class="odb-pills">${d.worn === peeked.id ? pill('Wearing', 'is-accent') : ''}${pill(peeked.category)}${peeked.from ? pill('From ' + peeked.from) : ''}</div></div>
+                ${iconButton('peek', 'Close preview', 'fa-xmark', peeked.id)}</div>
+            <p class="odb-desc">${peeked.desc ? esc(peeked.desc) : 'No description yet. Tap Edit and write what it looks like.'}</p>
+            ${pairedOf(peeked).length ? `<div class="odb-pills"><span class="odb-pill">Goes with</span>${pairedOf(peeked).map((a) => pill(a.name, 'is-accent')).join('')}</div>` : ''}
+            <div class="odb-foot">
+                <button type="button" class="odb-btn is-main is-grow" data-quick="${peeked.id}"><i class="fa-solid fa-check"></i><span>${d.worn === peeked.id ? 'Keep wearing' : 'Wear'}</span></button>
+                ${iconButton('edit', 'Edit', 'fa-pen', peeked.id)}</div>
+        </article>`
+        : '';
+
+    // What is on right now: the outfit, its description, underwear and accessories.
+    const wornOutfitNow = d.outfits.find((o) => o.id === d.worn);
+    const onAcc = d.items.filter((i) => i.accessory && i.carried);
+    const onUnd = d.items.filter((i) => i.underwear && i.carried);
+    const nowCard =
+        wornOutfitNow || onAcc.length || onUnd.length
+            ? `<article class="odb-card is-on odb-peek">
+            <div class="odb-row">${tile('fa-shirt')}
+                <div class="odb-info"><b>${wornOutfitNow ? esc(wornOutfitNow.name) : 'No outfit on'}</b>
+                    <div class="odb-pills">${pill('Wearing now', 'is-accent')}${wornOutfitNow ? pill(wornOutfitNow.category) : ''}</div></div></div>
+            ${wornOutfitNow?.desc ? `<p class="odb-desc odb-clamp">${esc(wornOutfitNow.desc)}</p>` : ''}
+            ${onAcc.length ? `<div class="odb-pills"><span class="odb-pill">Accessories</span>${onAcc.map((a) => pill(a.name)).join('')}</div>` : ''}
+            ${onUnd.length ? `<div class="odb-pills"><span class="odb-pill">Underwear</span>${onUnd.map((a) => pill(a.name)).join('')}</div>` : ''}
+        </article>`
+            : '';
     const under = d.items
         .filter((i) => i.underwear)
         .map((i) => quickTile(`data-underwear="${i.id}"`, i.name, 'fa-layer-group', i.carried))
@@ -368,13 +416,14 @@ function renderQuick(d, body) {
         (canSaveAll ? button('saveAll', 'Save everything', 'fa-box-archive', '', 'is-grow') : '');
 
     body.innerHTML =
+        nowCard +
         (saves ? `<div class="odb-foot">${saves}</div>` : '') +
         (looks ? section('looks', 'My Looks', scrollRow('looks', looks, 'odb-presets')) : '') +
         (d.outfits.length
             ? ''
             : empty('fa-shirt', 'No looks yet.') +
               `<div class="odb-foot">${button('addLook', 'Add look', 'fa-plus', '', 'is-main is-grow')}</div>`) +
-        section('fits', 'Outfits', scrollRow('fits', outfits)) +
+        section('fits', 'Outfits', scrollRow('fits', outfits) + peek) +
         (under ? section('underQuick', 'Underwear', scrollRow('under', under)) : '') +
         section('accQuick', 'Accessories', scrollRow('accessories', accessories + addAccessory));
 }
@@ -450,6 +499,10 @@ function submit(form) {
             category: text(f.get('category'), 30),
             from: text(f.get('from'), 60),
             occasion: text(f.get('occasion'), 100),
+            acc: f
+                .getAll('acc')
+                .map(String)
+                .filter((id) => data().items.some((i) => i.id === id && i.accessory)),
         };
     } else {
         entry = {
@@ -570,6 +623,10 @@ function act(name, id) {
         render();
     };
 
+    if (name === 'peek') {
+        view.peek = view.peek === id ? '' : id;
+        return render();
+    }
     if (name === 'fold') {
         if (!view.flipped.delete(id)) view.flipped.add(id);
         return render();
@@ -743,7 +800,7 @@ function build() {
         }
         const tab = e.target.closest('[data-tab]');
         if (tab) {
-            Object.assign(view, { tab: tab.dataset.tab, query: '', category: '', edit: null });
+            Object.assign(view, { tab: tab.dataset.tab, query: '', category: '', edit: null, peek: '' });
             return render();
         }
         const cat = e.target.closest('[data-cat]');
@@ -793,7 +850,7 @@ export function open() {
         /* a plain fixed overlay still works */
     }
     view.edit = null;
-    Object.assign(view, { tab: 'quick', query: '', category: '' });
+    Object.assign(view, { tab: 'quick', query: '', category: '', peek: '' });
     render();
 }
 
