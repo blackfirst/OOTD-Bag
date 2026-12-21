@@ -306,7 +306,7 @@
     opacity: 1;
 }
 
-/* sideways rows: no scrollbar, swipe or wheel instead */
+/* sideways rows: a scrollbar with a mouse, swipe only on touch screens */
 #odb-window .odb-strip,
 #odb-window .odb-presets {
     display: flex;
@@ -317,11 +317,28 @@
     overscroll-behavior-x: contain;
     padding: 2px 2px 8px;
 }
-#odb-window [data-row] {
-    scrollbar-width: none;
+@media (hover: none), (pointer: coarse) {
+    #odb-window [data-row] {
+        scrollbar-width: none;
+    }
+    #odb-window [data-row]::-webkit-scrollbar {
+        display: none;
+    }
 }
-#odb-window [data-row]::-webkit-scrollbar {
-    display: none;
+@media (hover: hover) and (pointer: fine) {
+    #odb-window [data-row] {
+        padding-bottom: 8px;
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in srgb, var(--odb-text) 28%, transparent) transparent;
+    }
+    #odb-window [data-row]::-webkit-scrollbar {
+        display: block;
+        height: 8px;
+    }
+    #odb-window [data-row]::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--odb-text) 28%, transparent);
+    }
 }
 
 /* saved looks */

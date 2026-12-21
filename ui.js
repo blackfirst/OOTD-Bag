@@ -63,7 +63,7 @@ const SORTS = [
     ['old', 'Oldest'],
     ['new', 'Newest'],
 ];
-const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set(['looks']), peek: '' };
+const view = { tab: 'quick', query: '', edit: null, flipped: new Set(['looks']), peek: '' };
 
 /* ===== ICONS: one outline set so everything matches (24px grid, drawn with currentColor) ===== */
 const ICONS = {
@@ -122,12 +122,6 @@ function sortList(list, kind) {
         new: (a, b) => age.get(b) - age.get(a),
     }[sortKey(kind)];
     return [...list].sort(order);
-}
-
-// Plain text chips (categories) follow A-Z and Z-A, and keep their own order otherwise.
-function sortNames(names) {
-    const way = { az: 1, za: -1 }[settings().sort];
-    return way ? [...names].sort((a, b) => way * byText(a, b)) : names;
 }
 
 // Pinned outfits always stay first, in the chosen order.
@@ -224,7 +218,7 @@ function matches(x) {
 }
 
 function visibleOutfits(d) {
-    return sortOutfits(d.outfits.filter((o) => (!view.category || o.category === view.category) && matches(o)));
+    return sortOutfits(d.outfits.filter(matches));
 }
 
 function accessoryCard(i) {
@@ -260,10 +254,7 @@ function closetHtml(d) {
     )
         .map(accessoryCard)
         .join('');
-    const none =
-        view.query || view.category
-            ? empty('search', 'No matches')
-            : empty('outfit', 'Your closet is empty. Tap Add look.');
+    const none = view.query ? empty('search', 'No matches') : empty('outfit', 'Your closet is empty. Tap Add look.');
     return (
         section('outfitList', 'Outfits', outfits || none) +
         section('undList', 'Underwear', button('addUnd', 'Add underwear', 'fa-plus') + und) +
@@ -298,7 +289,7 @@ function listHtml(d) {
         'item',
     ).map(itemCard);
     if (list.length) return list.join('');
-    if (view.query || view.category) return empty('search', 'No matches');
+    if (view.query) return empty('search', 'No matches');
     return empty('bag', 'Your bag is empty.');
 }
 
@@ -370,12 +361,10 @@ function formHtml() {
             field('category', 'Category (tap one below or type your own)', v.category) +
             scrollRow(
                 'categories',
-                sortNames(CATEGORIES)
-                    .map(
-                        (c) =>
-                            `<button type="button" class="odb-chip${v.category === c ? ' is-on' : ''}" data-pick="${c}">${c}</button>`,
-                    )
-                    .join(''),
+                CATEGORIES.map(
+                    (c) =>
+                        `<button type="button" class="odb-chip${v.category === c ? ' is-on' : ''}" data-pick="${c}">${c}</button>`,
+                ).join(''),
                 'odb-chips',
             ) +
             field('from', 'Given by (leave empty if not a gift)', v.from) +
@@ -554,11 +543,8 @@ export function render() {
 
     let tools = '';
     if (view.tab === 'outfits') {
-        const cats = [...new Set(d.outfits.map((o) => o.category).filter(Boolean))];
-        if (view.category && !cats.includes(view.category)) view.category = '';
         tools = `<div class="odb-foot">${button('add', 'Add look', 'fa-plus', '', 'is-main is-grow')}${button('random', 'Shuffle', 'fa-shuffle')}</div>
-            ${sortBar('outfit')}
-            ${scrollRow('filters', ['', ...sortNames(cats)].map((c) => `<button type="button" class="odb-chip${view.category === c ? ' is-on' : ''}" data-cat="${esc(c)}">${esc(c || 'All')}</button>`).join(''), 'odb-chips')}`;
+            ${sortBar('outfit')}`;
     } else if (view.tab === 'history') {
         tools = `<div class="odb-foot">${button('addLog', 'Add entry', 'fa-plus', '', 'is-main is-grow')}</div>${sortBar('history')}`;
     } else if (view.tab === 'items') {
@@ -893,7 +879,7 @@ function build() {
         }
         const tab = e.target.closest('[data-tab]');
         if (tab) {
-            Object.assign(view, { tab: tab.dataset.tab, query: '', category: '', edit: null, peek: '' });
+            Object.assign(view, { tab: tab.dataset.tab, query: '', edit: null, peek: '' });
             return render();
         }
         // The sort choice is saved, so every list keeps it the next time the window opens.
@@ -901,11 +887,6 @@ function build() {
         if (sort) {
             settings().sort = sort.dataset.sort;
             save();
-            return render();
-        }
-        const cat = e.target.closest('[data-cat]');
-        if (cat) {
-            view.category = cat.dataset.cat;
             return render();
         }
         const b = e.target.closest('[data-act]');
@@ -950,7 +931,7 @@ export function open() {
         /* a plain fixed overlay still works */
     }
     view.edit = null;
-    Object.assign(view, { tab: 'quick', query: '', category: '', peek: '' });
+    Object.assign(view, { tab: 'quick', query: '', peek: '' });
     render();
 }
 
@@ -967,7 +948,7 @@ export function close() {
 
 // Another chat was opened: drop any half-written form so it cannot land on the wrong character.
 export function reset() {
-    Object.assign(view, { query: '', category: '', edit: null });
+    Object.assign(view, { query: '', edit: null });
     if (charKey() === 'none') close();
     else render();
 }
