@@ -526,10 +526,9 @@
     text-transform: uppercase;
     opacity: 0.65;
 }
-#odb-window .odb-sortbar select.text_pole {
+#odb-window .odb-sortbar .odb-chips {
     flex: 1;
     min-width: 0;
-    padding: 8px 12px;
 }
 #odb-window .odb-linkbox {
     display: flex;

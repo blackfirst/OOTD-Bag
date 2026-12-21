@@ -57,10 +57,10 @@ const CATEGORIES = [
     'Other',
 ];
 const SORTS = [
-    ['name', 'Name (A-Z)'],
-    ['tag', 'Tag (A-Z)'],
-    ['old', 'Oldest first'],
-    ['new', 'Newest first'],
+    ['name', 'Name'],
+    ['tag', 'Tag'],
+    ['old', 'Oldest'],
+    ['new', 'Newest'],
 ];
 const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set(['looks', 'underQuick']), peek: '' };
 
@@ -126,10 +126,13 @@ function sortList(list, kind) {
 
 function sortBar(kind) {
     const now = sortKey(kind);
-    const options = SORTS.filter(([v]) => v !== 'tag' || kind === 'outfit')
-        .map(([v, l]) => `<option value="${v}"${v === now ? ' selected' : ''}>${l}</option>`)
+    const chips = SORTS.filter(([v]) => v !== 'tag' || kind === 'outfit')
+        .map(
+            ([v, l]) =>
+                `<button type="button" class="odb-chip${v === now ? ' is-on' : ''}" data-sort="${v}" aria-pressed="${v === now}">${l}</button>`,
+        )
         .join('');
-    return `<label class="odb-sortbar"><span>Sort</span><select class="text_pole odb-sort" name="odb-sort">${options}</select></label>`;
+    return `<div class="odb-sortbar"><span>Sort</span>${scrollRow('sort', chips, 'odb-chips')}</div>`;
 }
 
 // Put text into the chat box, exactly as written. The person edits and sends it.
@@ -865,6 +868,13 @@ function build() {
             Object.assign(view, { tab: tab.dataset.tab, query: '', category: '', edit: null, peek: '' });
             return render();
         }
+        // The sort choice is saved, so every list keeps it the next time the window opens.
+        const sort = e.target.closest('[data-sort]');
+        if (sort) {
+            settings().sort = sort.dataset.sort;
+            save();
+            return render();
+        }
         const cat = e.target.closest('[data-cat]');
         if (cat) {
             view.category = cat.dataset.cat;
@@ -878,13 +888,6 @@ function build() {
         if (!e.target.classList.contains('odb-search')) return;
         view.query = e.target.value;
         el.querySelector('.odb-list').innerHTML = listHtml(data());
-    });
-    // The sort choice is saved, so every list keeps it the next time the window opens.
-    el.addEventListener('change', (e) => {
-        if (!e.target.classList.contains('odb-sort')) return;
-        settings().sort = e.target.value;
-        save();
-        render();
     });
     // A sideways swipe here must not reach SillyTavern, which would swipe the chat message.
     el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
