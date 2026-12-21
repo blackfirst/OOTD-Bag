@@ -340,7 +340,7 @@
     height: 1.35em;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.6;
+    stroke-width: 1.7;
     stroke-linecap: round;
     stroke-linejoin: round;
 }
@@ -866,4 +866,79 @@
     display: flex;
     gap: 8px;
     margin-top: 8px;
+}
+
+/* ===== 13. ROUND SHAPES IN EVERY THEME =====
+ * Some SillyTavern themes force square corners on buttons, inputs and boxes.
+ * These rules sit last and use !important so the rounded look survives any theme. */
+#odb-window {
+    --odb-r-sheet: 28px;
+    --odb-r-btn: 14px;
+    --odb-r-field: 14px;
+    --odb-r-box: 16px;
+    --odb-r-pill: 999px;
+}
+#odb-window .odb-sheet {
+    border-radius: var(--odb-r-sheet) var(--odb-r-sheet) 0 0 !important;
+    overflow: hidden;
+}
+@media (min-width: 700px) {
+    #odb-window .odb-sheet {
+        border-radius: var(--odb-r-sheet) !important;
+    }
+}
+#odb-window .odb-logo,
+#odb-window .odb-tabs,
+#odb-window .odb-thumb {
+    border-radius: var(--odb-r-btn) !important;
+}
+#odb-window .odb-card,
+#odb-window .odb-now-card,
+#odb-window .odb-linkbox,
+#odb-window .odb-opts {
+    border-radius: var(--odb-r-box) !important;
+}
+#odb-window button,
+#odb-window .odb-btn,
+#odb-window .odb-tab,
+#odb-window .odb-dockbtn,
+#odb-window .odb-fold {
+    border-radius: var(--odb-r-btn) !important;
+}
+#odb-window button.odb-quick {
+    border-radius: var(--odb-r-box) !important;
+}
+#odb-window .text_pole,
+#odb-window input[type='search'],
+#odb-window input[type='text'],
+#odb-window input[type='number'],
+#odb-window textarea,
+#odb-window select {
+    border-radius: var(--odb-r-field) !important;
+}
+#odb-window .odb-chip,
+#odb-window .odb-pill,
+#odb-window .odb-peekbtn,
+#odb-window button.odb-chip {
+    border-radius: var(--odb-r-pill) !important;
+}
+#odb-window header .odb-icon,
+#odb-window button.odb-icon.odb-close {
+    border-radius: 50% !important;
+}
+#odb-window .odb-switch input {
+    border-radius: var(--odb-r-pill) !important;
+}
+#odb-window .odb-switch input::after {
+    border-radius: 50% !important;
+}
+#odb-panel .odb-act,
+#odb-panel .odb-opts {
+    border-radius: var(--odb-r-box) !important;
+}
+#odb-panel .odb-act {
+    border-radius: var(--odb-r-pill) !important;
+}
+#odb-button {
+    border-radius: 50% !important;
 }

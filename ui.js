@@ -62,22 +62,20 @@ const SORTS = [
     ['old', 'Oldest'],
     ['new', 'Newest'],
 ];
-const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set(['looks', 'underQuick']), peek: '' };
+const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set(['looks']), peek: '' };
 
 /* ===== ICONS: one outline set so everything matches (24px grid, drawn with currentColor) ===== */
 const ICONS = {
-    outfit: '<path d="M20.4 3.5 16 2a4 4 0 0 1-8 0L3.6 3.5a2 2 0 0 0-1.3 2.2l.6 3.5a1 1 0 0 0 1 .8H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.2a1 1 0 0 0 1-.8l.6-3.5a2 2 0 0 0-1.4-2.2Z"/>',
-    accessory: '<circle cx="12" cy="15.5" r="5"/><path d="M9.2 6.2 10.8 3.5h2.4l1.6 2.7L12 9.4Z"/>',
-    underwear: '<path d="M3 6h18l-.5 4c-.3 2-2.500 3.200-5 3.800-.4 1.200-.6 2.200-.6 3.200H9.100c0-1-.2-2-.6-3.200-2.500-.6-4.700-1.800-5-3.800Z"/><path d="M3.300 8.700h17.400"/>',
-    item: '<path d="m7.5 4.3 9 5.1"/><path d="M21 8a2 2 0 0 0-1-1.700l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.700l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.300 7 8.700 5 8.700-5M12 22V12"/>',
-    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.500 8a2.500 2.500 0 0 1 0-5C10 3 12 8 12 8s2-5 4.500-5a2.500 2.500 0 0 1 0 5"/>',
-    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7Z"/>',
-    bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+    outfit: '<path d="M8.5 3.5c.3 1.9 1.6 3 3.5 3s3.2-1.1 3.5-3"/><path d="m8.5 3.5-2.700 1.800a2.500 2.500 0 0 0-1.050 2.700l.8 2.800a1.700 1.700 0 0 0 1.650 1.200H8v7.500A2.500 2.500 0 0 0 10.500 21.500h3a2.500 2.500 0 0 0 2.500-2.500v-7.500h.8a1.700 1.700 0 0 0 1.650-1.200l.8-2.800a2.500 2.500 0 0 0-1.050-2.700L15.500 3.500"/>',
+    accessory: '<circle cx="12" cy="15" r="5.500"/><path d="M9.600 6.600c.4-1.600 1.200-2.400 2.400-2.400s2 .8 2.400 2.400c-.5 1-1.400 1.600-2.400 1.600s-1.900-.6-2.400-1.600Z"/>',
+    underwear: '<path d="M3.500 7.500c0-.8.700-1.500 1.500-1.500h14c.8 0 1.500.7 1.500 1.500v1c0 3.600-2.800 5.600-5 6.400-.8.300-1.200.9-1.200 1.700v.4a2.300 2.300 0 0 1-4.600 0v-.4c0-.8-.4-1.400-1.200-1.700-2.200-.8-5-2.800-5-6.400Z"/><path d="M3.700 9.500h16.600"/>',
+    item: '<rect x="3.500" y="4" width="17" height="16" rx="5"/><path d="M3.700 10.500h16.600M12 4v6.500"/>',
+    gift: '<rect x="3.500" y="9" width="17" height="4" rx="2"/><path d="M12 9v12M19 13v5.500a2.500 2.500 0 0 1-2.500 2.500h-9A2.500 2.500 0 0 1 5 18.500V13"/><path d="M12 9C10 9 7.500 8.300 7.500 6.300a2.400 2.400 0 0 1 4.100-1.700Q12 5 12 9ZM12 9c2 0 4.500-.7 4.500-2.700a2.400 2.400 0 0 0-4.100-1.700Q12 5 12 9Z"/>',
+    bolt: '<path d="m13.300 3.200-7.600 9.800a.9.900 0 0 0 .7 1.500H11l-.8 5.900c-.1.900 1 1.300 1.500.6l7.600-9.800a.9.900 0 0 0-.7-1.500H13l.8-5.900c.1-.9-1-1.300-1.500-.6Z"/>',
+    bag: '<path d="M7 3h10a2 2 0 0 1 1.600.8L20 5.700V18a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5.700l1.400-1.900A2 2 0 0 1 7 3Z"/><path d="M4 6h16M15.500 10a3.500 3.500 0 0 1-7 0"/>',
     history: '<path d="M3 12a9 9 0 1 0 3-6.700L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.300-4.300"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
-    arrowDown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
-    arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
 };
 const ico = (name) => `<svg class="odb-ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
@@ -268,7 +266,7 @@ function closetHtml(d) {
 function listHtml(d) {
     if (view.tab === 'history') {
         const entry = (h) => `<article class="odb-card odb-log">
-            <span class="odb-thumb">${ico(h.type === 'give' ? 'arrowUp' : 'arrowDown')}</span>
+            <span class="odb-thumb">${ico('gift')}</span>
             <div class="odb-info"><b>${h.type === 'give' ? 'Gave' : 'Received'} ${esc(h.item)}</b>
             <small>${esc([h.who && (h.type === 'give' ? 'To ' : 'From ') + h.who, h.note, h.date].filter(Boolean).join(' · '))}</small>
             ${h.look ? `<small class="odb-look">${esc(h.look)}</small>` : ''}</div>
@@ -477,6 +475,7 @@ function renderQuick(d, body) {
         .filter((i) => i.accessory)
         .map((i) => quickTile(`data-act="carry" data-id="${i.id}"`, i.name, 'accessory', i.carried))
         .join('');
+    const addUnderwear = quickTile('data-act="addUnd"', 'Add', 'plus', false).replace('odb-quick', 'odb-quick is-add');
     const addAccessory = quickTile('data-act="addAcc"', 'Add', 'plus', false).replace('odb-quick', 'odb-quick is-add');
 
     body.innerHTML =
@@ -487,7 +486,7 @@ function renderQuick(d, body) {
               `<div class="odb-foot">${button('addLook', 'Add look', 'fa-plus', '', 'is-main is-grow')}</div>`) +
         section('fits', 'Outfits', sortBar('outfit') + scrollRow('fits', outfits) + peek) +
         section('accQuick', 'Accessories', scrollRow('accessories', accessories + addAccessory)) +
-        (under ? section('underQuick', 'Underwear', scrollRow('under', under)) : '') +
+        section('underQuick', 'Underwear', scrollRow('under', under + addUnderwear)) +
         (looks ? section('looks', 'My Looks', scrollRow('looks', looks, 'odb-presets')) : '');
 }
 
