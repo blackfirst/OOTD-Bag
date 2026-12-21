@@ -56,7 +56,7 @@ const CATEGORIES = [
     'Fantasy',
     'Other',
 ];
-const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set(), peek: '' };
+const view = { tab: 'quick', category: '', query: '', edit: null, flipped: new Set(['looks', 'underQuick']), peek: '' };
 
 /* ===== 2. HELPERS ===== */
 const esc = (v) =>
@@ -371,7 +371,7 @@ function renderQuick(d, body) {
     const peeked = d.outfits.find((o) => o.id === view.peek);
     const peek = peeked
         ? `<article class="odb-card odb-peek">
-            <div class="odb-row">${tile('fa-shirt')}
+            <div class="odb-row">
                 <div class="odb-info"><b>${esc(peeked.name)}</b>
                     <div class="odb-pills">${d.worn === peeked.id ? pill('Wearing', 'is-accent') : ''}${pill(peeked.category)}${peeked.from ? pill('From ' + peeked.from) : ''}</div></div>
                 ${iconButton('peek', 'Close preview', 'fa-xmark', peeked.id)}</div>
@@ -383,21 +383,29 @@ function renderQuick(d, body) {
         </article>`
         : '';
 
+    // Only offer what can be used right now.
+    const canSave = d.outfits.some((o) => o.id === d.worn) || d.items.some((i) => i.carried);
+    const canSaveAll = [...d.outfits, ...d.items].some((x) => !x.from);
+
     // What is on right now: the outfit, its description, underwear and accessories.
     const wornOutfitNow = d.outfits.find((o) => o.id === d.worn);
     const onAcc = d.items.filter((i) => i.accessory && i.carried);
     const onUnd = d.items.filter((i) => i.underwear && i.carried);
-    const nowCard =
-        wornOutfitNow || onAcc.length || onUnd.length
-            ? `<article class="odb-card is-on odb-peek">
-            <div class="odb-row">${tile('fa-shirt')}
-                <div class="odb-info"><b>${wornOutfitNow ? esc(wornOutfitNow.name) : 'No outfit on'}</b>
-                    <div class="odb-pills">${pill('Wearing now', 'is-accent')}${wornOutfitNow ? pill(wornOutfitNow.category) : ''}</div></div></div>
-            ${wornOutfitNow?.desc ? `<p class="odb-desc odb-clamp">${esc(wornOutfitNow.desc)}</p>` : ''}
-            ${onAcc.length ? `<div class="odb-pills"><span class="odb-pill">Accessories</span>${onAcc.map((a) => pill(a.name)).join('')}</div>` : ''}
-            ${onUnd.length ? `<div class="odb-pills"><span class="odb-pill">Underwear</span>${onUnd.map((a) => pill(a.name)).join('')}</div>` : ''}
-        </article>`
+    const nowOpen = view.flipped.has('nowDesc');
+    const nowLine = (icon, list) =>
+        list.length
+            ? `<div class="odb-nowline"><i class="fa-solid ${icon}"></i><span>${list.map((a) => esc(a.name)).join(' · ')}</span></div>`
             : '';
+    const nowCard = `<article class="odb-now-card">
+            <div class="odb-nowhead">
+                <div class="odb-info"><small>Wearing now</small>
+                    <b>${wornOutfitNow ? esc(wornOutfitNow.name) : d.bare ? 'Nothing' : 'No outfit'}</b></div>
+                ${canSave ? iconButton('savePreset', 'Save current look', 'fa-bookmark') : ''}
+                ${canSaveAll ? iconButton('saveAll', 'Save everything', 'fa-box-archive') : ''}
+            </div>
+            ${wornOutfitNow?.desc ? `<p class="odb-desc odb-nowdesc${nowOpen ? '' : ' odb-clamp'}" data-act="fold" data-id="nowDesc" title="Tap to ${nowOpen ? 'shrink' : 'read all'}">${esc(wornOutfitNow.desc)}</p>` : ''}
+            ${nowLine('fa-gem', onAcc)}${nowLine('fa-layer-group', onUnd)}
+        </article>`;
     const under = d.items
         .filter((i) => i.underwear)
         .map((i) => quickTile(`data-underwear="${i.id}"`, i.name, 'fa-layer-group', i.carried))
@@ -406,26 +414,18 @@ function renderQuick(d, body) {
         .filter((i) => i.accessory)
         .map((i) => quickTile(`data-act="carry" data-id="${i.id}"`, i.name, 'fa-gem', i.carried))
         .join('');
-    const addAccessory = quickTile('data-act="addAcc"', 'Add new', 'fa-plus', false);
-
-    // Only offer what can be used right now.
-    const canSave = d.outfits.some((o) => o.id === d.worn) || d.items.some((i) => i.carried);
-    const canSaveAll = [...d.outfits, ...d.items].some((x) => !x.from);
-    const saves =
-        (canSave ? button('savePreset', 'Save current look', 'fa-bookmark', '', 'is-main is-grow') : '') +
-        (canSaveAll ? button('saveAll', 'Save everything', 'fa-box-archive', '', 'is-grow') : '');
+    const addAccessory = quickTile('data-act="addAcc"', 'Add', 'fa-plus', false).replace('odb-quick', 'odb-quick is-add');
 
     body.innerHTML =
         nowCard +
-        (saves ? `<div class="odb-foot">${saves}</div>` : '') +
-        (looks ? section('looks', 'My Looks', scrollRow('looks', looks, 'odb-presets')) : '') +
         (d.outfits.length
             ? ''
             : empty('fa-shirt', 'No looks yet.') +
               `<div class="odb-foot">${button('addLook', 'Add look', 'fa-plus', '', 'is-main is-grow')}</div>`) +
         section('fits', 'Outfits', scrollRow('fits', outfits) + peek) +
+        section('accQuick', 'Accessories', scrollRow('accessories', accessories + addAccessory)) +
         (under ? section('underQuick', 'Underwear', scrollRow('under', under)) : '') +
-        section('accQuick', 'Accessories', scrollRow('accessories', accessories + addAccessory));
+        (looks ? section('looks', 'My Looks', scrollRow('looks', looks, 'odb-presets')) : '');
 }
 
 export function render() {
@@ -450,6 +450,7 @@ export function render() {
     el.querySelector('.odb-now').textContent =
         `${worn ? 'Wearing ' + worn.name : d.bare ? 'Nude' : 'No look on'} · ${carried} in bag`;
 
+    body.classList.toggle('is-quick', !view.edit && view.tab === 'quick');
     renderDock(d, !view.edit && view.tab === 'quick');
     if (view.edit) {
         body.innerHTML = formHtml();

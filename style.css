@@ -708,3 +708,112 @@
     font-size: 0.85em;
     opacity: 0.75;
 }
+
+/* ===== Quick Fit: calm, minimal layout ===== */
+#odb-window .odb-body.is-quick {
+    gap: 14px;
+}
+/* wearing-now strip */
+#odb-window .odb-now-card {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--odb-accent) 40%, transparent);
+    border-radius: 16px;
+    background: var(--odb-tint);
+}
+#odb-window .odb-nowhead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+#odb-window .odb-nowhead .odb-info {
+    gap: 0;
+}
+#odb-window .odb-nowhead small {
+    font-size: 0.72em;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--odb-accent);
+}
+#odb-window .odb-nowhead b {
+    font-size: 1.05em;
+}
+#odb-window .odb-nowhead .odb-icon {
+    width: 34px;
+    height: 34px;
+    border-color: transparent;
+    background: transparent;
+    opacity: 0.75;
+}
+#odb-window .odb-nowhead .odb-icon:hover {
+    opacity: 1;
+}
+#odb-window .odb-nowdesc {
+    font-size: 0.85em;
+    cursor: pointer;
+}
+#odb-window .odb-nowdesc.odb-clamp {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+#odb-window .odb-nowline {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 0.8em;
+    opacity: 0.7;
+}
+#odb-window .odb-nowline i {
+    flex: none;
+    width: 1.1em;
+    text-align: center;
+    color: var(--odb-accent);
+}
+/* section headings become quiet labels instead of boxed bars */
+#odb-window .odb-body.is-quick .odb-sec {
+    gap: 4px;
+}
+#odb-window .odb-body.is-quick .odb-fold {
+    padding: 2px 4px;
+    border: 0;
+    background: transparent;
+    font-size: 0.78em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.65;
+}
+#odb-window .odb-body.is-quick .odb-fold:hover {
+    opacity: 1;
+}
+/* smaller, lighter tiles */
+#odb-window .odb-body.is-quick .odb-qwrap,
+#odb-window .odb-body.is-quick .odb-strip > .odb-quick {
+    flex: 0 0 92px;
+}
+#odb-window .odb-body.is-quick .odb-quick {
+    gap: 6px;
+    padding: 10px 6px;
+    background: transparent;
+}
+#odb-window .odb-body.is-quick .odb-quick .odb-thumb {
+    width: 38px;
+    height: 38px;
+    font-size: 1em;
+    border-radius: 12px;
+}
+#odb-window .odb-body.is-quick .odb-quick > span:last-child {
+    font-size: 0.8em;
+    line-height: 1.25;
+}
+#odb-window .odb-body.is-quick .odb-quick.is-add {
+    border-style: dashed;
+    opacity: 0.7;
+}
+#odb-window .odb-body.is-quick .odb-peek {
+    padding: 12px 14px;
+    background: transparent;
+}
