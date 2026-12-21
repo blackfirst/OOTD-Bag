@@ -817,3 +817,301 @@
     padding: 12px 14px;
     background: transparent;
 }
+
+/* =====================================================================
+   v1.0.5 polish: softer surfaces, one icon style, clear button hierarchy
+   ===================================================================== */
+#odb-window {
+    --odb-radius: 16px;
+    --odb-hair: color-mix(in srgb, var(--odb-text) 8%, transparent);
+    --odb-soft: color-mix(in srgb, var(--odb-text) 5%, transparent);
+    font-size: 15px;
+}
+#odb-window .odb-ico {
+    width: 1.35em;
+    height: 1.35em;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* sheet and header */
+#odb-window .odb-sheet {
+    gap: 10px;
+    padding: 18px 16px 0;
+    border-color: var(--odb-hair);
+    border-radius: 28px 28px 0 0;
+    background: var(--odb-base);
+    box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.4);
+}
+@media (min-width: 700px) {
+    #odb-window .odb-sheet {
+        border-radius: 28px;
+    }
+}
+#odb-window .odb-logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--odb-accent) 14%, transparent);
+}
+#odb-window .odb-logo .odb-ico {
+    width: 20px;
+    height: 20px;
+}
+#odb-window .odb-title b {
+    font-size: 1.05em;
+    letter-spacing: 0.01em;
+}
+#odb-window .odb-now {
+    font-size: 0.82em;
+}
+#odb-window header .odb-icon {
+    width: 36px;
+    min-height: 36px;
+    border-color: transparent;
+    background: var(--odb-soft);
+    border-radius: 50%;
+}
+
+/* tabs: one quiet segmented bar */
+#odb-window .odb-tabs {
+    gap: 2px;
+    padding: 3px;
+    border-radius: 14px;
+    background: var(--odb-soft);
+}
+#odb-window .odb-tab {
+    flex-direction: row;
+    gap: 6px;
+    padding: 9px 4px;
+    border: 0;
+    border-radius: 11px;
+    font-size: 0.84em;
+    opacity: 0.6;
+}
+#odb-window .odb-tab .odb-ico {
+    width: 16px;
+    height: 16px;
+}
+#odb-window .odb-tab.is-on {
+    background: color-mix(in srgb, var(--odb-text) 10%, transparent);
+    color: var(--odb-text);
+    opacity: 1;
+}
+#odb-window .odb-tab.is-on .odb-ico {
+    color: var(--odb-accent);
+}
+@media (max-width: 400px) {
+    #odb-window .odb-tab .odb-ico {
+        display: none;
+    }
+}
+
+/* buttons: primary is solid, the rest are quiet */
+#odb-window button {
+    border-radius: 12px;
+    border-color: var(--odb-hair);
+    background: var(--odb-soft);
+}
+#odb-window .odb-btn {
+    min-height: 40px;
+    font-weight: 500;
+}
+#odb-window .odb-btn.is-main {
+    background: var(--odb-accent);
+    border-color: var(--odb-accent);
+    color: var(--odb-base);
+    font-weight: 600;
+}
+#odb-window .odb-btn.is-main:hover {
+    filter: brightness(1.08);
+}
+#odb-window .odb-icon {
+    border-color: transparent;
+}
+#odb-window .odb-chip {
+    border-color: transparent;
+    background: var(--odb-soft);
+    padding: 5px 14px;
+}
+#odb-window .odb-chip.is-on {
+    background: var(--odb-accent);
+    color: var(--odb-base);
+}
+
+/* cards: flat, no heavy outlines */
+#odb-window .odb-card {
+    gap: 8px;
+    padding: 10px 12px;
+    border-color: transparent;
+    border-radius: var(--odb-radius);
+    background: var(--odb-soft);
+}
+#odb-window .odb-card.is-on {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--odb-accent) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--odb-accent) 45%, transparent);
+}
+#odb-window .odb-thumb {
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--odb-accent) 13%, transparent);
+}
+#odb-window .odb-card .odb-thumb {
+    width: 44px;
+    height: 44px;
+    font-size: 1em;
+}
+#odb-window .odb-thumb .odb-ico {
+    width: 22px;
+    height: 22px;
+}
+#odb-window .odb-info b {
+    font-size: 1em;
+    font-weight: 600;
+}
+#odb-window .odb-pill {
+    padding: 1px 8px;
+    border: 0;
+    background: color-mix(in srgb, var(--odb-text) 9%, transparent);
+    font-size: 0.72em;
+}
+#odb-window .odb-pill.is-accent {
+    background: color-mix(in srgb, var(--odb-accent) 22%, transparent);
+}
+#odb-window .odb-card .odb-row > .odb-icon,
+#odb-window .odb-card .odb-row > .odb-btn {
+    background: transparent;
+    opacity: 0.7;
+}
+#odb-window .odb-card .odb-row > .odb-icon:hover {
+    opacity: 1;
+}
+#odb-window .odb-log .odb-icon {
+    background: transparent;
+    opacity: 0.7;
+}
+
+/* section headings everywhere are quiet labels */
+#odb-window .odb-fold {
+    padding: 6px 4px;
+    border: 0;
+    background: transparent;
+    font-size: 0.78em;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    opacity: 0.65;
+}
+#odb-window .odb-fold:hover {
+    opacity: 1;
+}
+#odb-window .odb-sec {
+    gap: 6px;
+}
+
+/* inputs */
+#odb-window .text_pole {
+    border-color: transparent;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--odb-text) 7%, transparent);
+}
+#odb-window .text_pole:focus {
+    border-color: var(--odb-accent);
+    outline: none;
+}
+#odb-window .odb-search {
+    padding: 11px 14px;
+}
+#odb-window .odb-form {
+    gap: 12px;
+}
+#odb-window .odb-form h3 {
+    font-size: 1.1em;
+}
+#odb-window .odb-linkbox {
+    border-color: var(--odb-hair);
+}
+
+/* switch */
+#odb-window .odb-switch input {
+    background: color-mix(in srgb, var(--odb-text) 18%, transparent);
+}
+
+/* empty states */
+#odb-window .odb-empty .odb-ico {
+    width: 2.4em;
+    height: 2.4em;
+    stroke-width: 1.3;
+}
+
+/* sideways rows: no scrollbar, swipe or wheel instead */
+#odb-window [data-row] {
+    scrollbar-width: none;
+}
+#odb-window [data-row]::-webkit-scrollbar {
+    display: none;
+}
+/* the page itself: a thin bar only */
+#odb-window .odb-body {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--odb-text) 22%, transparent) transparent;
+}
+#odb-window .odb-body::-webkit-scrollbar {
+    width: 5px;
+}
+#odb-window .odb-body::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--odb-text) 22%, transparent);
+}
+
+/* quick fit refinements on top of the new look */
+#odb-window .odb-now-card {
+    border: 0;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--odb-accent) 13%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--odb-accent) 35%, transparent);
+}
+#odb-window .odb-body.is-quick .odb-quick {
+    border-color: var(--odb-hair);
+    background: var(--odb-soft);
+    border-radius: 16px;
+}
+#odb-window .odb-body.is-quick .odb-quick.is-on {
+    background: color-mix(in srgb, var(--odb-accent) 16%, transparent);
+    box-shadow: inset 0 0 0 1px var(--odb-accent);
+    border-color: transparent;
+}
+#odb-window .odb-body.is-quick .odb-quick .odb-thumb {
+    width: 40px;
+    height: 40px;
+}
+#odb-window .odb-body.is-quick .odb-quick .odb-thumb .odb-ico {
+    width: 20px;
+    height: 20px;
+}
+#odb-window .odb-body.is-quick .odb-quick.is-add {
+    background: transparent;
+    border: 1px dashed var(--odb-line);
+}
+#odb-window .odb-dock {
+    border-top-color: var(--odb-hair);
+}
+#odb-window .odb-dockbtn {
+    border-color: transparent;
+    background: var(--odb-soft);
+}
+#odb-window .odb-dockbtn.is-on {
+    background: color-mix(in srgb, var(--odb-accent) 16%, transparent);
+    box-shadow: inset 0 0 0 1px var(--odb-accent);
+    border-color: transparent;
+}
+
+#odb-window .odb-nowline .odb-ico {
+    width: 1.15em;
+    height: 1.15em;
+    color: var(--odb-accent);
+    align-self: center;
+}
